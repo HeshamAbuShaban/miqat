@@ -154,20 +154,20 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
     CompositionLocalProvider(LocalLightPhase provides lightPhase) {
     Scaffold(
         bottomBar = {
-            // ONE raised slab. The active destination is CARVED into it; the
-            // inactive ones are unmarked. No elevation, no hairline, no pill.
+            // mockup `.neo-nav`: ONE raised slab 68dp / radius 24 / inner 8dp,
+            // bottom 20. Active = the WHOLE 56dp item is inset, brass; no pill.
             Box(
                 Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
             ) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(66.dp)
-                        .neuSurface(Radius.panel, raised = true, depth = NeuDepth.DEEP)
-                        .padding(horizontal = 6.dp),
+                        .height(68.dp)
+                        .neuSurface(Radius.nav, raised = true, depth = NeuDepth.DEEP)
+                        .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TopLevel.entries.forEach { dest ->
@@ -175,7 +175,12 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                         Column(
                             Modifier
                                 .weight(1f)
-                                .fillMaxHeight()
+                                .height(56.dp)
+                                .then(
+                                    if (selected) {
+                                        Modifier.neuSurface(16.dp, raised = false, depth = NeuDepth.SHALLOW)
+                                    } else Modifier,
+                                )
                                 .neuClickable(label = dest.label) {
                                     top = dest
                                     sub = null
@@ -183,17 +188,17 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Box(
-                                Modifier
-                                    .size(36.dp)
-                                    .neuSurface(Radius.card, raised = !selected, depth = NeuDepth.SHALLOW),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                BrandGlyph(kind = dest.glyph, active = selected, size = 20.dp)
-                            }
+                            BrandGlyph(kind = dest.glyph, active = selected, size = 20.dp)
                             Text(
                                 dest.label,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp, lineHeight = 10.sp,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(
+                                        includeFontPadding = false,
+                                    ),
+                                ),
+                                // inactive = dim, NOT dimSoft (AA); active = brass
                                 color = if (selected) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                             )

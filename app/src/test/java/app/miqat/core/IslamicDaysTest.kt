@@ -52,6 +52,16 @@ class IslamicDaysTest {
     }
 
     @Test
+    fun `weekday names map Calendar DAY_OF_WEEK to Arabic`() {
+        assertEquals("الأحد", Hijri.weekdayAr(1))
+        assertEquals("الاثنين", Hijri.weekdayAr(2))
+        assertEquals("الجمعة", Hijri.weekdayAr(6))
+        assertEquals("السبت", Hijri.weekdayAr(7))
+        assertEquals("", Hijri.weekdayAr(0))
+        assertEquals(7, Hijri.WEEKDAYS_AR.size)
+    }
+
+    @Test
     fun `qibla bearing known anchors`() {
         assertEquals(0.0, Qibla.bearing(Qibla.KAABA_LAT, Qibla.KAABA_LON), 0.5)
         assertEquals(136.1, Qibla.bearing(30.0444, 31.2357), 1.0)   // Cairo

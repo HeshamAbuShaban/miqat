@@ -28,8 +28,8 @@
 19 app/src/test/java/app/miqat/core/PrayersTest.kt
 190 app/src/main/java/app/miqat/core/CountdownService.kt
 192 app/src/main/java/app/miqat/ui/VerifyScreen.kt
-196 app/src/main/java/app/miqat/ui/SunTrack.kt
-197 app/src/main/java/app/miqat/ui/HomeHero.kt
+291 app/src/main/java/app/miqat/ui/SunTrack.kt
+194 app/src/main/java/app/miqat/ui/HomeHero.kt
 198 app/src/main/java/app/miqat/ui/ActsParts.kt
 198 app/src/main/java/app/miqat/ui/ActsRibbon.kt
 198 app/src/main/java/app/miqat/ui/MoreScreen.kt
@@ -44,7 +44,7 @@
 237 app/src/main/java/app/miqat/core/DstInfo.kt
 24 app/src/test/java/app/miqat/core/NumFmtTickTest.kt
 243 app/src/main/java/app/miqat/ui/SettingsAdhan.kt
-249 app/src/main/java/app/miqat/ui/Neumorph.kt
+256 app/src/main/java/app/miqat/ui/Neumorph.kt
 251 app/src/main/java/app/miqat/ui/Theme.kt
 26 app/src/main/java/app/miqat/core/Dates.kt
 26 app/src/test/java/app/miqat/core/DatesTest.kt
@@ -63,7 +63,7 @@
 315 app/src/main/java/app/miqat/ui/GapsScreen.kt
 33 app/src/main/java/app/miqat/core/ArabicFold.kt
 344 app/src/main/java/app/miqat/core/UserSettings.kt
-360 app/src/main/java/app/miqat/ui/HomeScreen.kt
+419 app/src/main/java/app/miqat/ui/HomeScreen.kt
 367 app/src/main/java/app/miqat/core/Proximity.kt
 38 app/src/test/java/app/miqat/core/OffsetLedgerTest.kt
 387 app/src/main/java/app/miqat/core/AlarmScheduler.kt
@@ -97,7 +97,7 @@
 63 app/src/test/java/app/miqat/core/GatesTest.kt
 66 app/src/main/java/app/miqat/core/CountdownController.kt
 66 app/src/main/java/app/miqat/core/SunTrack.kt
-674 app/src/main/java/app/miqat/ui/MiqatApp.kt
+368 app/src/main/java/app/miqat/ui/MiqatApp.kt
 705 app/src/main/java/app/miqat/core/MethodTable.kt
 72 app/src/test/java/app/miqat/core/CitationsTest.kt
 73 app/src/main/java/app/miqat/core/WorshipWindows.kt
