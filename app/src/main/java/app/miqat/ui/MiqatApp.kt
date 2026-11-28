@@ -34,11 +34,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import java.util.Calendar
 import java.util.TimeZone
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.miqat.core.DstInfo
+import app.miqat.core.LightPhaseRules
 import app.miqat.core.DstTransition
 import app.miqat.core.LocalPrayerTimes
 import app.miqat.core.Moments
@@ -122,6 +125,20 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
     // list and the tools all read this same instant — two clocks is how the
     // location bug happened.
     val now = rememberNowState()
+    // The light source is derived ONCE a minute at the root, then provided to
+    // every raised/recessed surface. Reading the raw 1 Hz state here would
+    // recompose the whole tree every second; the minute bucket does not.
+    val minuteBucket by remember { derivedStateOf { now.value / 60_000L } }
+    val lightPhase = remember(minuteBucket) {
+        val t = minuteBucket * 60_000L
+        val (y, m, d) = state.cityDate(t)
+        val times = state.times(y, m, d)
+        LightPhaseRules.of(
+            (state.cityHourOfDay(t) * 60).toInt(),
+            minutesOf(times.fajr), minutesOf(times.sunrise), minutesOf(times.asr),
+            minutesOf(times.maghrib), minutesOf(times.isha),
+        )
+    }
     var top by remember { mutableStateOf(TopLevel.Home) }
     var sub by remember { mutableStateOf<Route?>(null) }
     var pickerOpen by remember { mutableStateOf(false) }
@@ -134,11 +151,11 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
 
     // The sub-screen replaces the body but keeps the bottom bar visible so the
     // user never loses the map.
+    CompositionLocalProvider(LocalLightPhase provides lightPhase) {
     Scaffold(
         bottomBar = {
-            // ONE drawn ruler — no Material NavigationBar, no pill, no
-            // elevation, no container. Five equal slots, fixed silhouettes;
-            // selection is a colour + one 16x2dp printed-index rule.
+            // ONE raised slab. The active destination is CARVED into it; the
+            // inactive ones are unmarked. No elevation, no hairline, no pill.
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -149,16 +166,7 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                     Modifier
                         .fillMaxWidth()
                         .height(66.dp)
-                        .shadow(
-                            elevation = 18.dp,
-                            shape = RoundedCornerShape(24.dp),
-                            ambientColor = Color.Black,
-                            spotColor = Color.Black,
-                        )
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
-                        .border(1.dp, MaterialTheme.colorScheme.outline,
-                            RoundedCornerShape(24.dp))
+                        .neuSurface(Radius.panel, raised = true, depth = NeuDepth.DEEP)
                         .padding(horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -168,49 +176,39 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                             Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .clickable {
+                                .neuClickable(label = dest.label) {
                                     top = dest
                                     sub = null
                                 },
                             horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
                         ) {
-                            Box(Modifier.height(2.dp)) {
-                                if (selected) {
-                                    Box(
-                                        Modifier.size(width = 16.dp, height = 2.dp)
-                                            .background(MaterialTheme.colorScheme.primary),
-                                    )
-                                }
-                            }
                             Box(
-                                Modifier.weight(1f),
+                                Modifier
+                                    .size(36.dp)
+                                    .neuSurface(Radius.card, raised = !selected, depth = NeuDepth.SHALLOW),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                BrandGlyph(
-                                    kind = dest.glyph,
-                                    active = selected,
-                                    size = 22.dp,
-                                )
+                                BrandGlyph(kind = dest.glyph, active = selected, size = 20.dp)
                             }
                             Text(
                                 dest.label,
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                 color = if (selected) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 10.dp),
                             )
                         }
                     }
                 }
             }
         },
-        containerColor = if (isLightTheme()) PaperBg else NightBg,
+        containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         Box(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(Brush.verticalGradient(pageWash())),
+                .background(MaterialTheme.colorScheme.background),
         ) {
             when (val route = sub) {
                 null -> when (top) {
@@ -314,6 +312,7 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
             }
         }
     }
+    }
 
     if (pickerOpen) {
         CityPickerSheet(
@@ -338,349 +337,6 @@ fun rememberNowState(): State<Long> {
     }
     return now
 }
-
-/**
- * HOME — the hero and the context, nothing else. Every extra item was moved to
- * its own screen (Times / Calendar / Settings) because the v1 home was a stack.
- */
-/**
- * HOME — a COMPOSITION, not a list (the design council, 2026-11-11).
- *
- * Four zones, and the day's essentials fit in one screen:
- *  1. the identity (the city + the Hijri date),
- *  2. the occasion band (only on a special day),
- *  3. THE HERO — the sky, the next prayer, its countdown, and the foot
- *     («بعد ذلك»: the shape of the rest of the day),
- *  4. the day-rail — the day's proportions, and the reading card.
- *
- * What was CUT (and why): the six-column prayer strip (the rail says it
- * better), the "الأقرب" row (it is «بعد ذلك» now), the night-markers line
- * (the sunrise is a tick on the rail), and the qibla line (it is a tile in
- * «المزيد», not a fact on the home).
- */
-@Composable
-fun HomeScreen(
-    state: AppState,
-    fmt: Fmt,
-    nowState: State<Long>,
-    onOpenTimes: () -> Unit,
-    onOpenQibla: () -> Unit = {},
-    onOpenPrayer: (Int) -> Unit = {},
-    onOpenMore: () -> Unit = {},
-    onOpenFasting: () -> Unit = {},
-    onOpenDistance: () -> Unit = {},
-    onOpenSunnah: () -> Unit = {},
-) {
-    val context = LocalContext.current
-    // The 1 Hz tick only reaches the hero's seconds. Everything else reads a
-    // MINUTE bucket, so a ticking second no longer rebuilds the sky, the
-    // verse card, the rail and the navigation.
-    val minuteBucket by androidx.compose.runtime.derivedStateOf {
-        nowState.value / 60_000L
-    }
-    val now = minuteBucket * 60_000L
-    val (y, m, d) = state.cityDate(now)
-    val times = state.times(y, m, d)
-    val nowHour = state.cityHourOfDay(now)
-    val (tyHome, tmHome, tdHome) = state.cityTomorrow(now)
-    val tomorrowHome = state.times(tyHome, tmHome, tdHome)
-    val timeline = rememberTimeline(state, now)
-    val nowMinutes = (nowHour * 60).toInt()
-    // how much the home carries (one choice, not a dozen switches)
-    val density = state.display.homeDensity
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = Space.lg),
-    ) {
-        Spacer(Modifier.height(Space.md))
-
-        // 1 — the identity: the place and the day
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    if (state.usingGps) "موقعك الحالي" else state.city.ar.ifBlank { state.city.en },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                if (state.usingGps) {
-                    // never let the header claim a city the times are NOT from
-                    Text(
-                        "من نظام الموقع",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.tertiary,
-                    )
-                }
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    Hijri.label(Hijri.today(now, state.display.hijriOffsetDays), fmt.ar),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                // the calendar is tabular, not a sighting — say so
-                Text(
-                    app.miqat.core.IslamicDays.HIJRI_APPROX,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
-                )
-            }
-            Spacer(Modifier.width(Space.sm))
-            // the visible mark stays 30dp, the TARGET is 48dp (the platform
-            // minimum): a 30dp tap area was the smallest target in the app.
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(onClickLabel = "المزيد") { onOpenMore() }
-                    .semantics { contentDescription = "المزيد" },
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Box(
-                    Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BrandGlyph(kind = Glyph.GRID, active = false, size = 14.dp)
-                }
-            }
-        }
-
-        // 2 — the occasion band (only on a day that has one)
-        IslamicDays.todayCard(Hijri.today(now, state.display.hijriOffsetDays))?.let { (title, sub) ->
-            Spacer(Modifier.height(Space.md))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .background(
-                        MaterialTheme.colorScheme.surfaceVariant,
-                        RoundedCornerShape(Radius.row),
-                    )
-                    .padding(Space.md),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier
-                        .size(8.dp)
-                        .background(MaterialTheme.colorScheme.tertiary, RoundedCornerShape(4.dp)),
-                )
-                Spacer(Modifier.width(Space.md))
-                Column {
-                    Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                    Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-
-        Spacer(Modifier.height(Space.lg))
-
-        // 3 — THE hero: the one rich moment
-        HeroCard(
-            state = state,
-            fmt = fmt,
-            times = times,
-            nowState = nowState,
-            tomorrowFajr = tomorrowHome.fajr,
-            nowHour = nowHour,
-            nowMinutes = nowMinutes,
-            upcoming = upcomingMoments(timeline, nowMinutes),
-        )
-
-        Spacer(Modifier.height(Space.md))
-        // «الأقرب إليك» — three REAL cards, each opening its own screen
-        val imsakMinute = minutesOf(times.fajr) - state.imsakLeadMinutes
-        val saharMoment = timeline.firstOrNull { it.kind == app.miqat.core.Moments.SAHAR_START }
-        // The fasting card must not claim a fast that has not started: at
-        // 02:00 it said «منذ الإمساك ٠ د» (a clamp) and counted to maghrib.
-        // Before imsak it counts TO imsak; inside the fast it counts elapsed;
-        // after iftar it points at tomorrow's imsak.
-        val maghribMinute = minutesOf(times.maghrib)
-        val tomorrowImsakMinute =
-            1440 + minutesOf(tomorrowHome.fajr) - state.imsakLeadMinutes
-        val fastingNow = nowMinutes >= imsakMinute && nowMinutes < maghribMinute
-        val fastLabel =
-            if (fastingNow) "صيام · منذ الإمساك" else "صيام · إلى الإمساك"
-        val fastValue = when {
-            fastingNow -> fmt.duration(nowMinutes - imsakMinute)
-            nowMinutes < imsakMinute -> fmt.duration(imsakMinute - nowMinutes)
-            else -> fmt.duration(tomorrowImsakMinute - nowMinutes)
-        }
-        val fastMeta = if (fastingNow) {
-            "متبقٍ " + fmt.duration(maghribMinute - nowMinutes)
-        } else {
-            "الإمساك " + fmt.hhmmShort(
-                if (nowMinutes < imsakMinute) imsakMinute else tomorrowImsakMinute % 1440,
-            )
-        }
-        Text(
-            "الأقرب إليك",
-            style = MaterialTheme.typography.labelSmall.copy(fontFamily = Plex),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = Space.sm),
-        )
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(horizontal = Space.sm),
-            horizontalArrangement = Arrangement.spacedBy(Space.sm),
-        ) {
-            ShelfCard(
-                label = fastLabel,
-                value = fastValue,
-                meta = fastMeta,
-                tint = MaterialTheme.colorScheme.secondary,
-                onClick = onOpenFasting,
-            )
-            ShelfCard(
-                label = "احسب بين ميقاتين",
-                value = "المسافة",
-                meta = "بين أي لحظتين",
-                tint = MaterialTheme.colorScheme.onSurface,
-                onClick = onOpenDistance,
-            )
-            ShelfCard(
-                label = "بعد المغرب",
-                value = "الأسحار",
-                meta = "يبدأ " + (saharMoment?.let { fmt.hhmmShort(it.minuteOfDay) } ?: "—"),
-                tint = Gold,
-                onClick = onOpenSunnah,
-            )
-        }
-        Spacer(Modifier.height(Space.xl))
-
-        // the daylight-saving notice — the clock will change, and that moves
-        // every prayer's wall-clock time with it (FULL only: a notice belongs
-        // to the "everything" density)
-        if (state.display.showDstNotice && density == app.miqat.core.HomeDensity.FULL) {
-            val transition = DstInfo.nextTransition(
-                context,
-                zone = state.city.zone,
-                zoneId = state.effectiveZoneId,
-                nowMillis = now,
-            )
-            if (transition != null) {
-                val days = (transition.atMillis - now) / 86_400_000L
-                if (days in 0..30) {
-                    val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
-                        timeInMillis = transition.atMillis
-                    }
-                    val dd = cal.get(Calendar.DAY_OF_MONTH)
-                    val mm = cal.get(Calendar.MONTH) + 1
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .background(
-                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .45f),
-                                RoundedCornerShape(Radius.row),
-                            )
-                            .padding(Space.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier
-                                .size(7.dp)
-                                .background(MaterialTheme.colorScheme.tertiary, CircleShape),
-                        )
-                        Spacer(Modifier.width(Space.md))
-                        Text(
-                            "تغيّر التوقيت ${transition.directionAr}: الساعة " +
-                                "${DstTransition.fmtHours(kotlin.math.abs(transition.deltaHours))} " +
-                                "يوم ${fmt.n(dd)}/${fmt.n(mm)} — فتتغيّر مواعيد الصلوات في تلك الليلة.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    Spacer(Modifier.height(Space.lg))
-                }
-            }
-        }
-
-        // the reading card — one verse a day, with its source. Deliberately
-        // quiet: it is the last thing on the screen, not a headline.
-        if (state.display.showDailyReminder &&
-            density != app.miqat.core.HomeDensity.COMPACT
-        ) {
-            val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-            cal.timeInMillis = now
-            val reminder = app.miqat.core.DailyReminders.forNow(
-                nowHour, cal.get(Calendar.DAY_OF_YEAR),
-            )
-            val (verse, source) = app.miqat.core.DailyReminders.line(reminder)
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Radius.card))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(Space.lg),
-            ) {
-                Text(
-                    verse,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.height(Space.xs))
-                Text(
-                    source,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.height(Space.lg))
-        }
-
-        // the qibla — a tile, not a fact: one tap to the compass
-        if (state.display.showNearestMoment &&
-            density != app.miqat.core.HomeDensity.COMPACT
-        ) {
-            val bearing = Qibla.bearing(state.city.lat, state.city.lon)
-            val km = Qibla.distanceKm(state.city.lat, state.city.lon)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpenQibla() }
-                    .padding(vertical = Space.md),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "القبلة",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    "${fmt.decimalUnit(bearing, 1, "°")}، " +
-                        (if (km < 1.0) "أقل من ١ كم" else "${fmt.n(km.toInt())} كم"),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TabularFigures),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-        // clearance under the floating navigation — nothing ends half-cut
-        Spacer(Modifier.height(56.dp))
-    }
-}
-
-/** The next three appointments of the day — «بعد ذلك». */
-private fun upcomingMoments(timeline: List<Moment>, nowMinutes: Int): List<Moment> =
-    timeline
-        .filter {
-            it.minute > nowMinutes &&
-                it.isEvent &&
-                it.category != MomentCategory.FASTING &&
-                it.kind != Moments.SUNRISE
-        }
-        .sortedBy { it.minute }
-        .take(3)
 
 /** The index of the next prayer among the six (for the rail's gold tick). */
 private fun nextPrayerIndex(timers: app.miqat.core.Timers): Int {

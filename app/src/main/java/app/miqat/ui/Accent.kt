@@ -1,38 +1,36 @@
 package app.miqat.ui
 
 /**
- * THE ACCENT — the identity the user chooses (the founder, 2026-11-11:
- * «أنا أرى أنك تتيح تغيير الألوان من الإعدادات لمزيد»).
+ * THE ACCENT — the identity the user chooses.
  *
- * The palette's MEANINGS never move: saffron is always "now", teal is always
- * "a window", cream is always "an occasion". Only the "ours / chosen" role —
- * the brand, the active destination, the selection — takes the accent, so a
- * different accent re-skins the whole app without breaking the legend.
+ * The v4 palette gives every colour a meaning: brass is "ours", ember is
+ * urgency, teal is a WINDOW OF TIME. A teal or emerald "accent" would steal
+ * teal's meaning, so the choice is now warm metals only. A saved legacy accent
+ * (TEAL/EMERALD) falls back to brass on load; no migration prompt, no loss of
+ * data, no second identity.
  */
 enum class Accent(
     val labelAr: String,
-    /** the dark scheme's "ours" */
     val dark: Long,
     val darkOn: Long,
     val darkContainer: Long,
     val darkOnContainer: Long,
-    /** the light scheme's "ours" */
     val light: Long,
     val lightOn: Long,
     val lightContainer: Long,
     val lightOnContainer: Long,
 ) {
     GOLD(
-        "الذهبي", 0xFFD4A857, 0xFF241C00, 0xFF2C2518, 0xFFFFF2C8,
-        0xFF6F5610, 0xFFFFFFFF, 0xFFF0E7CE, 0xFF4A3A10,
+        "الذهبي", 0xFFE8C97A, 0xFF2B2C28, 0xFF5A4A28, 0xFFE8C97A,
+        0xFF7A5C14, 0xFFFFFFFF, 0xFFF1E4C4, 0xFF4A3708,
     ),
-    TEAL(
-        "الفيروزي", 0xFF7FD0C8, 0xFF00312C, 0xFF142A27, 0xFFB8EDE6,
-        0xFF1F6A62, 0xFFFFFFFF, 0xFFDDEDE8, 0xFF123F3A,
+    COPPER(
+        "النحاسي", 0xFFE0A47A, 0xFF2B2C28, 0xFF5A3A22, 0xFFE0A47A,
+        0xFF8A4A1E, 0xFFFFFFFF, 0xFFF2DED0, 0xFF5A2E12,
     ),
-    EMERALD(
-        "الزمردي", 0xFF6FD3A0, 0xFF0C2A1C, 0xFF15291E, 0xFFB9EBCB,
-        0xFF2C6B4C, 0xFFFFFFFF, 0xFFE1EEE3, 0xFF1B4432,
+    ROSE_GOLD(
+        "الوردي", 0xFFE8B0A0, 0xFF2B2C28, 0xFF5A3A32, 0xFFE8B0A0,
+        0xFF8A4A42, 0xFFFFFFFF, 0xFFF2DEDA, 0xFF5A2A24,
     ),
     ;
 

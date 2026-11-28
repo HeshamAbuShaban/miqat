@@ -14,9 +14,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * DUOTONE ICONS — the approved HTML family: one filled body at 14–22%
- * opacity plus one 2dp outline, on one 24-unit grid. Five destinations,
- * five distinct objects, one alphabet. Selection changes COLOUR only.
+ * ONE STROKE FAMILY — v4: a single 2dp rounded outline on a 24-unit grid.
+ * No fills, no duotone, no two weights. Selection changes COLOUR only.
  */
 enum class Glyph { HORIZON, TICKS, BRACKET, CELL, SAJDA, GRID }
 
@@ -33,7 +32,6 @@ fun BrandGlyph(
         val s = this.size.width / 24f
         fun p(x: Float, y: Float) = Offset(x * s, y * s)
         val w = 2f * s
-        val fill = color.copy(alpha = 0.18f)
 
         when (kind) {
             // HOME — a house with a roof (the ink-filled silhouette behind it)
@@ -46,13 +44,11 @@ fun BrandGlyph(
                     lineTo(3f * s, 20f * s)
                     close()
                 }
-                drawPath(body, fill)
                 drawPath(body, color, style = Stroke(width = w, cap = StrokeCap.Round))
             }
 
             // TIMES — a clock: the disc, then the two hands
             Glyph.TICKS -> {
-                drawCircle(fill, 9f * s, p(12f, 12f))
                 drawCircle(color, 9f * s, p(12f, 12f), style = Stroke(width = w))
                 drawLine(color, p(12f, 7f), p(12f, 12f), w, StrokeCap.Round)
                 drawLine(color, p(12f, 12f), p(15f, 14f), w, StrokeCap.Round)
@@ -67,8 +63,6 @@ fun BrandGlyph(
             // CALENDAR — the page, its header rule, and two binding rings
             Glyph.CELL -> {
                 val page = androidx.compose.ui.geometry.Rect(4f * s, 5f * s, 20f * s, 20f * s)
-                drawRoundRect(fill, page.topLeft, page.size,
-                    androidx.compose.ui.geometry.CornerRadius(3f * s, 3f * s))
                 drawRoundRect(color, page.topLeft, page.size,
                     androidx.compose.ui.geometry.CornerRadius(3f * s, 3f * s),
                     style = Stroke(width = w))
@@ -93,7 +87,6 @@ fun BrandGlyph(
                     cubicTo(16.6f * s, 16.4f * s, 16.4f * s, 18.4f * s, 15f * s, base)
                     close()
                 }
-                drawPath(body, fill)
                 drawPath(body, color, style = Stroke(width = 1.8f * s))
                 // the neck under the head, then the head itself
                 drawLine(color, p(19f, 13f), p(19f, 20.3f), w, StrokeCap.Round)

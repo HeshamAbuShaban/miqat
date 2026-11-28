@@ -1,3 +1,58 @@
+## 2026-11-28 — v4 rebrand, session 1: Home + the shared chrome
+
+The founder supplied `docs/mockups/neumorphism.html` (primary) and
+`docs/mockups/dark-aero-sun.html` (the sun treatment), then approved all six
+decisions from the pre-code audit. `design/flat-v1` tags the retired identity
+at `1b59e85`. One screen only: Home, plus the shared navigation bar.
+
+- **Before any Home work**, one isolated 44dp disc was rendered in a temporary
+  harness at a forced ASR light phase: raised beside recessed. The first pass
+  had the recessed rim inverted — CSS `inset +lx +ly` leaves the TOP-LEFT strip
+  uncovered (a hole's far wall faces away from the light). Fixed in
+  `Neumorph.kt` only, re-shot, accepted: `~/miqat-shots/neumorph-disc*.png`.
+- **Compose has no `box-shadow` and `Modifier.blur` is API 31+ (minSdk 24).**
+  The rim is two linear-gradient strokes through `drawWithCache` — no Material
+  elevation, no blur filter, no offsets baked into a screen. `LightPhase` is a
+  root `CompositionLocal`; the transition snaps instead of animating.
+- **The mockup's text colours failed AA**: `--dim` #8A8A80 = 4.04, `--dim-soft`
+  #6E6E64 = 2.73 on #2B2C28. Shipped #9C9C90 (5.07) and restricted #7A7A70
+  (3.24) to non-text marks. Both schemes pass every pair in
+  `tools/verify_contrast.py`.
+- **Arabic tracking/case**: the mockup's `letter-spacing:.16em` and
+  `text-transform:uppercase` would break joined glyphs and do not exist in
+  Arabic. Kept the eyebrow hierarchy by size and colour, dropped both.
+- **RTL trap, twice**: `Modifier.padding(end = …)` moves a track marker the
+  wrong way, and `Modifier.offset(x = …)` mirrors in RTL. The track uses
+  `absoluteOffset` with a `TopEnd` (physical left) anchor; 0% = Fajr at the
+  right edge. The moon uses the Isha→next-Fajr span, not a clamp onto Fajr.
+- **The 2×3 prayer grid was dropped**: the track's labels ARE the six times;
+  printing them twice was slop. Labels sit at the ticks' real x in two
+  staggered rows so the dawn neighbours never collide.
+- **Copy stays honest**: «نافذة الصيام · منذ الإمساك» and «مضى N٪ من النافذة»,
+  never «صائم» / «أتممت» — the app cannot know a person's practice.
+- **Palette/type**: brass = ours, ember = urgency, teal = a window; accents
+  are warm metals only (a saved TEAL/EMERALD falls back to brass). Plex body,
+  Kufi numerals; both families carry all ten Arabic-Indic digits.
+- **Shared chrome**: raised nav slab with a recessed active destination and a
+  single 2dp stroke icon family; page has no decorative gradient.
+- `DESIGN.md` §§1–9 rewritten with §3d for the light phases; the flat v3
+  direction is marked retired. `docs/design-direction.md` gains a v4 addendum.
+- No engine, timezone, sourcing, widget or other screen body was touched.
+
+- **Defect caught in the new hero itself**: the first version formatted
+  `remainingSeconds / 60` as if it were hours, so the loud run printed
+  `332:41` and the small run repeated `:41`. Now H:MM is derived from a
+  minute bucket and the small run is the real `:SS`; verified in the a11y
+  tree on API 24 (`٠٥:٣٠` + `:١٧`).
+- **Two RTL layout traps, both proven on device**: `Modifier.offset(x)` is
+  mirrored in RTL, and Box anchors children on the physical RIGHT (TopStart)
+  there. The track uses `absoluteOffset` with a TopEnd anchor; without both
+  fixes the sun sat at Isha while the clock said dawn.
+- **Verified**: 143/143 tests (17 new), 11/11 gates, 0 failing contrast
+  pairs, parity 87.78% @ ±1m, docs ok, no logcat crashes on API 24 or 35.
+  Screenshots: `~/miqat-shots/neumorph-disc*.png` (the accepted disc),
+  `home-v4-dark.png`, `home-v4-light.png`, `api24-home-v4.png`.
+
 ## 2026-11-28 — Audit pass: the broken More card, a lying legend, and the 48dp floor
 
 A harder second look at what `811ce1e` actually shipped, and at the screens it

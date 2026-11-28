@@ -1,3 +1,25 @@
+# The Miqat design direction — v4 addendum (2026-11-28)
+
+The founder supplied two mockups in `docs/mockups/`: `neumorphism.html` is the
+new direction and `dark-aero-sun.html` contributes the sun's physical
+treatment on Home. v3 (below) is **history**, not the current look. The flat
+Material You implementation is kept at tag `design/flat-v1` and is not a
+user-facing option.
+
+- **One material.** Charcoal `#2B2C28`, no card fill: each object is carved
+  into it or raised from it by two soft rims.
+- **The light rotates with the sun** through five prayer phases — this is the
+  Miqat-specific signature, not another template's shadow.
+- **Brass = ours, ember = urgency, teal = a window.** Warm-metal accents only.
+- **IBM Plex Sans Arabic** for the body, **Noto Kufi Arabic** for numerals and
+  section names; both bundled locally.
+- **Paper mode is the same instrument engraved** in `#E8E8E2`, not the old
+  cream Material card stack.
+- Session discipline: one screen per session, starting with Home + the shared
+  nav. `DESIGN.md` is normative; this note records the decision.
+
+---
+
 # The Miqat design direction — v3 (2026-11-10)
 
 Hesham's verdict on the v2 look: «التصميم يحتاج جهود ابداعية … لا تقف على

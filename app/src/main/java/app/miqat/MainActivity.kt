@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
             MiqatTheme(
                 dark = state.display.darkTheme,
                 accent = app.miqat.ui.Accent.of(state.display.accent),
+                reducedMaterial = state.display.reducedMaterial,
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),

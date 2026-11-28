@@ -57,6 +57,8 @@ enum class HomeDensity(val labelAr: String, val noteAr: String) {
 /** Display preferences (R6/R7): theme, digit system, clock, Hijri offset. */
 data class DisplayPrefs(
     val darkTheme: Boolean = true,
+    /** §8: flatten the material — no rotating light, no blur, no springs. */
+    val reducedMaterial: Boolean = false,
     val arabicIndicDigits: Boolean = true,
     val use12h: Boolean = false,
     val hijriOffsetDays: Int = 0,
@@ -128,6 +130,7 @@ object UserSettings {
     private const val K_CITY = "city_v1"
     private const val K_ADJ = "adjust_min_"
     private const val K_DARK = "display_dark"
+    private const val K_REDUCED_MATERIAL = "reduced_material"
     private const val K_AR_DIGITS = "display_arabic_digits"
     private const val K_USE_12H = "display_use_12h"
     private const val K_HIJRI_OFFSET = "hijri_offset"
@@ -238,6 +241,7 @@ object UserSettings {
         val mode = p.getString(K_UTC_OFFSET_MODE, "auto")
         return DisplayPrefs(
             darkTheme = p.getBoolean(K_DARK, true),
+            reducedMaterial = p.getBoolean(K_REDUCED_MATERIAL, false),
             arabicIndicDigits = p.getBoolean(K_AR_DIGITS, true),
             use12h = p.getBoolean(K_USE_12H, false),
             hijriOffsetDays = p.getInt(K_HIJRI_OFFSET, 0),
@@ -306,6 +310,7 @@ object UserSettings {
     fun saveDisplay(context: Context, d: DisplayPrefs) {
         prefs(context).edit()
             .putBoolean(K_DARK, d.darkTheme)
+            .putBoolean(K_REDUCED_MATERIAL, d.reducedMaterial)
             .putBoolean(K_AR_DIGITS, d.arabicIndicDigits)
             .putBoolean(K_USE_12H, d.use12h)
             .putInt(K_HIJRI_OFFSET, d.hijriOffsetDays)

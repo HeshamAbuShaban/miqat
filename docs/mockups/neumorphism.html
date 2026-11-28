@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الميقات — نيومورفيزم</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&family=Noto+Kufi+Arabic:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#2B2C28;
+  --surface:#2B2C28;
+  --hl:rgba(255,250,235,.055);
+  --hl-strong:rgba(255,250,235,.09);
+  --sh:rgba(0,0,0,.55);
+  --sh-strong:rgba(0,0,0,.72);
+  --brass:#E8C97A;
+  --brass-deep:#B8934A;
+  --brass-dark:#5A4A28;
+  --ember:#FF8566;
+  --teal:#6DD4C8;
+  --text:#DAD8CE;
+  --dim:#8A8A80;
+  --dim-soft:#6E6E64;
+  /* light direction variables — rotate per phase */
+  --lx:4px;  --ly:4px;
+  --lx-l:3px; --ly-l:3px;
+  --lx-s:6px; --ly-s:6px;
+  --lx-sl:4px; --ly-sl:4px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{
+  font-family:'IBM Plex Sans Arabic',sans-serif;
+  background:#1A1A18;color:var(--text);
+  padding:40px 20px;min-height:100vh;
+}
+.num{display:inline-block;direction:ltr;unicode-bidi:isolate;font-feature-settings:'tnum'}
+
+/* page intro */
+.page{max-width:1500px;margin:0 auto}
+.intro{margin-bottom:56px;text-align:center}
+.intro h1{
+  font-family:'Noto Kufi Arabic',sans-serif;
+  font-size:28px;font-weight:800;letter-spacing:-.02em;color:#EBE8E0;
+  margin-bottom:10px;
+}
+.intro p{font-size:13px;color:var(--dim);line-height:1.8;max-width:640px;margin:0 auto}
+.intro b{color:var(--brass)}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:56px;margin-bottom:56px}
+.frame{display:flex;flex-direction:column;gap:14px;align-items:center}
+.frame-label{
+  font-size:11px;font-weight:600;letter-spacing:.12em;
+  color:var(--dim-soft);text-transform:uppercase;text-align:center;
+}
+.frame-label b{color:#EBE8E0;font-weight:700;font-size:13px;display:block;margin-bottom:4px}
+
+.phone{
+  width:420px;height:860px;
+  border-radius:44px;overflow:hidden;
+  position:relative;display:flex;flex-direction:column;
+  background:var(--surface);
+  box-shadow:
+    0 40px 100px rgba(0,0,0,.9),
+    0 0 0 1px rgba(255,255,255,.04);
+}
+
+.status{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:14px 26px 6px;font-size:13px;font-weight:500;
+  color:var(--dim);flex-shrink:0;z-index:10;
+}
+.status .icons{display:flex;gap:6px;align-items:center}
+
+.header{
+  padding:10px 24px 18px;display:flex;justify-content:space-between;align-items:center;
+  flex-shrink:0;z-index:5;
+}
+.header .city{font-size:15px;font-weight:500;color:var(--text)}
+.header .date{font-size:11px;color:var(--dim)}
+
+/* universal neumorph primitives */
+.raised{
+  box-shadow:
+    var(--lx-s) var(--ly-s) 14px var(--sh),
+    calc(var(--lx-sl) * -1) calc(var(--ly-sl) * -1) 10px var(--hl);
+}
+.recessed{
+  box-shadow:
+    inset var(--lx) var(--ly) 12px var(--sh),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 8px var(--hl);
+}
+.recessed-soft{
+  box-shadow:
+    inset var(--lx) var(--ly) 8px var(--sh),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 6px var(--hl);
+}
+
+/* ============================================================
+   HOME — sun track + countdown
+   ============================================================ */
+.home-body{flex:1;overflow-y:auto;padding:0 20px 100px;scrollbar-width:none}
+.home-body::-webkit-scrollbar{display:none}
+
+.hero-well{
+  border-radius:32px;
+  padding:28px 24px 26px;
+  text-align:center;
+  margin-bottom:18px;
+  background:var(--surface);
+  box-shadow:
+    inset var(--lx) var(--ly) 16px var(--sh-strong),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 12px var(--hl);
+}
+.hero-lbl{
+  font-size:11px;font-weight:600;letter-spacing:.16em;
+  color:var(--dim);text-transform:uppercase;
+}
+.hero-name{
+  font-family:'Noto Kufi Arabic',sans-serif;
+  font-size:16px;font-weight:600;color:var(--text);
+  margin-top:10px;
+}
+.hero-time{
+  font-family:'Noto Kufi Arabic',sans-serif;
+  font-size:58px;font-weight:800;line-height:1;letter-spacing:-.02em;
+  color:var(--brass);
+  margin-top:14px;
+  text-shadow:
+    0 1px 0 rgba(0,0,0,.7),
+    0 -1px 0 rgba(255,235,180,.18);
+}
+.hero-time .sec{font-size:26px;opacity:.6;font-weight:600}
+.hero-sub{font-size:11px;color:var(--dim);margin-top:12px;font-feature-settings:'tnum'}
+
+/* SUN TRACK — the hero of the home */
+.sun-track-wrap{
+  background:var(--surface);border-radius:22px;
+  padding:22px 20px 18px;margin-bottom:18px;
+}
+.sun-track-lbl{
+  display:flex;justify-content:space-between;align-items:baseline;
+  font-size:10.5px;font-weight:600;letter-spacing:.1em;
+  color:var(--dim);text-transform:uppercase;
+  margin-bottom:16px;
+}
+.sun-track-lbl .pos{
+  font-family:'Noto Kufi Arabic',sans-serif;
+  font-weight:700;letter-spacing:0;text-transform:none;
+  color:var(--brass);font-size:12px;
+}
+.sun-track{
+  position:relative;
+  height:52px;
+  border-radius:14px;
+  box-shadow:
+    inset var(--lx-l) var(--ly-l) 10px var(--sh),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 8px var(--hl);
+  margin-bottom:10px;
+}
+.sun-track::before{
+  /* horizon line subtle inside */
+  content:"";position:absolute;top:50%;left:14px;right:14px;height:1px;
+  background:linear-gradient(to left,rgba(255,235,180,.06),rgba(255,235,180,.18),rgba(255,235,180,.06));
+  pointer-events:none;
+}
+.tick{
+  position:absolute;top:50%;transform:translate(50%,-50%);
+  width:2px;height:8px;border-radius:1px;
+  background:var(--dim-soft);
+}
+.tick.big{height:12px;background:var(--dim)}
+.tick.next{
+  height:14px;background:var(--ember);
+  box-shadow:0 0 6px rgba(255,133,102,.4);
+}
+.sun-disc{
+  position:absolute;top:50%;transform:translate(50%,-50%);
+  width:44px;height:44px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,
+    #FFF8E0 0%,
+    #F0C875 22%,
+    #D4A857 50%,
+    #8A6B30 82%,
+    #5A4A28 100%);
+  box-shadow:
+    inset 0 -3px 6px rgba(80,50,20,.5),
+    inset 0 3px 4px rgba(255,240,200,.55),
+    var(--lx) var(--ly) 8px rgba(0,0,0,.55),
+    0 0 32px rgba(240,200,117,.55),
+    0 0 60px rgba(240,200,117,.25);
+  z-index:2;
+}
+.sun-disc::after{
+  /* specular highlight */
+  content:"";position:absolute;top:22%;left:24%;
+  width:30%;height:30%;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,240,.7),transparent 70%);
+  filter:blur(.5px);
+}
+
+.sun-labels{
+  display:flex;justify-content:space-between;
+  font-size:9.5px;color:var(--dim-soft);
+}
+.sun-labels .lbl{
+  display:flex;flex-direction:column;align-items:center;gap:2px;
+  font-family:'IBM Plex Sans Arabic',sans-serif;
+}
+.sun-labels .lbl .t{
+  font-family:'Noto Kufi Arabic',sans-serif;font-weight:600;font-size:10px;
+  color:var(--dim);font-feature-settings:'tnum';
+}
+.sun-labels .lbl.next .t{color:var(--ember)}
+
+/* PRAYER GRID 2x3 */
+.prayer-grid{
+  display:grid;grid-template-columns:repeat(2,1fr);gap:10px;
+  margin-bottom:16px;
+}
+.p-cell{
+  padding:12px 14px;border-radius:16px;
+  background:var(--surface);
+  display:flex;justify-content:space-between;align-items:center;
+  box-shadow:
+    inset var(--lx-l) var(--ly-l) 8px var(--sh),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 6px var(--hl);
+}
+.p-cell .pn{font-size:11.5px;color:var(--dim);font-weight:500}
+.p-cell .pt{
+  font-family:'Noto Kufi Arabic',sans-serif;
+  font-size:13.5px;font-weight:600;color:var(--text);
+  font-feature-settings:'tnum';
+}
+.p-cell.next .pn{color:var(--ember)}
+.p-cell.next .pt{
+  color:var(--ember);
+  text-shadow:0 0 8px rgba(255,133,102,.35);
+}
+.p-cell.passed .pn,.p-cell.passed .pt{color:var(--dim-soft)}
+
+/* FASTING card raised */
+.fast-card{
+  padding:16px 18px;border-radius:18px;background:var(--surface);
+  display:flex;justify-content:space-between;align-items:center;
+  box-shadow:
+    var(--lx-s) var(--ly-s) 14px var(--sh),
+    calc(var(--lx-sl) * -1) calc(var(--ly-sl) * -1) 10px var(--hl);
+}
+.fast-card .fl{
+  font-size:10px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase;
+  font-weight:600;
+}
+.fast-card .fv{
+  font-family:'Noto Kufi Arabic',sans-serif;font-size:14.5px;font-weight:600;
+  color:var(--text);margin-top:4px;font-feature-settings:'tnum';
+}
+.fast-card .fv.teal{color:var(--teal)}
+
+/* NAV */
+.neo-nav{
+  position:absolute;bottom:20px;left:20px;right:20px;height:68px;
+  background:var(--surface);border-radius:24px;
+  display:flex;align-items:center;padding:0 8px;
+  box-shadow:
+    var(--lx-s) var(--ly-s) 18px var(--sh),
+    calc(var(--lx-sl) * -1) calc(var(--ly-sl) * -1) 14px var(--hl);
+  z-index:20;
+}
+.neo-nav-item{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;height:56px;border-radius:16px;color:var(--dim-soft);
+  cursor:pointer;font-size:9.5px;font-weight:500;
+  transition:color .25s;
+}
+.neo-nav-item svg{
+  width:20px;height:20px;stroke:currentColor;fill:none;
+  stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+}
+.neo-nav-item.active{
+  color:var(--brass);
+  box-shadow:
+    inset var(--lx-l) var(--ly-l) 8px var(--sh),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 6px rgba(255,235,180,.06);
+}
+
+/* ============================================================
+   QIBLA — compass
+   ============================================================ */
+.qibla-body{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:0 20px 100px;
+  gap:24px;
+}
+.compass-wrap{
+  position:relative;width:320px;height:320px;
+  display:flex;align-items:center;justify-content:center;
+}
+.compass-outer{
+  position:absolute;inset:0;border-radius:50%;
+  background:var(--surface);
+  box-shadow:
+    var(--lx-s) var(--ly-s) 22px var(--sh),
+    calc(var(--lx-sl) * -1) calc(var(--ly-sl) * -1) 16px var(--hl);
+}
+.compass-inner{
+  position:absolute;inset:20px;border-radius:50%;
+  background:var(--surface);
+  box-shadow:
+    inset var(--lx) var(--ly) 20px var(--sh-strong),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 14px var(--hl);
+}
+/* compass ring ticks */
+.compass-ticks{
+  position:absolute;inset:36px;border-radius:50%;
+  background:conic-gradient(
+    from 0deg,
+    transparent 0deg 8deg,var(--dim-soft) 8deg 9deg,
+    transparent 9deg 88deg,var(--dim-soft) 88deg 89deg,
+    transparent 89deg 178deg,var(--dim-soft) 178deg 179deg,
+    transparent 179deg 268deg,var(--dim-soft) 268deg 269deg,
+    transparent 269deg 358deg,var(--dim-soft) 358deg 359deg,
+    transparent 359deg 360deg);
+  -webkit-mask:radial-gradient(circle,transparent 92%,black 94%);
+  mask:radial-gradient(circle,transparent 92%,black 94%);
+  opacity:.5;
+}
+.compass-cardinal{
+  position:absolute;font-family:'Noto Kufi Arabic',sans-serif;
+  font-size:13px;font-weight:700;color:var(--dim);
+}
+.compass-cardinal.n{top:18px;left:50%;transform:translateX(-50%);color:var(--brass)}
+.compass-cardinal.s{bottom:18px;left:50%;transform:translateX(-50%)}
+.compass-cardinal.e{left:20px;top:50%;transform:translateY(-50%)}
+.compass-cardinal.w{right:20px;top:50%;transform:translateY(-50%)}
+
+/* Kaaba marker (target direction) — raised brass pin */
+.kaaba-mark{
+  position:absolute;left:50%;top:50%;
+  width:14px;height:14px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,var(--brass),var(--brass-deep));
+  box-shadow:
+    inset 0 -1px 2px rgba(80,50,20,.5),
+    var(--lx) var(--ly) 4px rgba(0,0,0,.5),
+    0 0 12px rgba(232,201,122,.5);
+  transform-origin:center;
+  /* Cairo qibla = 136° from N; needle points to Kaaba */
+  transform:translate(calc(-50% - 130px * sin(136deg)),calc(-50% + 130px * cos(136deg)));
+}
+/* needle — rotated to Qibla angle relative to phone top */
+.needle{
+  position:absolute;left:50%;top:50%;
+  width:4px;height:120px;
+  border-radius:2px;
+  background:linear-gradient(to top,
+    var(--brass-dark) 0%,
+    var(--brass-deep) 30%,
+    var(--brass) 70%,
+    #FFF8E0 100%);
+  transform-origin:bottom center;
+  transform:translate(-50%,-100%) rotate(46deg);
+  box-shadow:
+    var(--lx-l) var(--ly-l) 4px rgba(0,0,0,.6),
+    -1px -1px 2px rgba(255,235,180,.2),
+    0 0 16px rgba(232,201,122,.35);
+}
+.needle::before{
+  /* south tail */
+  content:"";position:absolute;top:100%;left:50%;
+  width:3px;height:40px;transform:translateX(-50%);
+  background:linear-gradient(to bottom,var(--dim-soft),transparent);
+  border-radius:2px;
+}
+.needle::after{
+  /* center pivot */
+  content:"";position:absolute;bottom:-6px;left:50%;
+  width:14px;height:14px;border-radius:50%;
+  transform:translateX(-50%);
+  background:radial-gradient(circle at 35% 30%,#FFF8E0,var(--brass-deep) 60%,var(--brass-dark));
+  box-shadow:
+    0 1px 2px rgba(0,0,0,.7),
+    inset 0 -1px 1px rgba(0,0,0,.4);
+}
+
+.qibla-readout{
+  text-align:center;
+  padding:20px 24px;border-radius:22px;
+  background:var(--surface);
+  box-shadow:
+    inset var(--lx) var(--ly) 14px var(--sh),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 10px var(--hl);
+  min-width:280px;
+}
+.qibla-readout .lbl{
+  font-size:11px;color:var(--dim);letter-spacing:.1em;
+  text-transform:uppercase;font-weight:600;
+}
+.qibla-readout .deg{
+  font-family:'Noto Kufi Arabic',sans-serif;
+  font-size:46px;font-weight:800;line-height:1;
+  color:var(--brass);margin-top:10px;
+  text-shadow:0 1px 0 rgba(0,0,0,.7);
+}
+.qibla-readout .deg .sym{font-size:26px;opacity:.6;font-weight:600}
+.qibla-readout .hint{
+  font-size:11.5px;color:var(--dim);margin-top:10px;
+  font-feature-settings:'tnum';
+}
+.qibla-readout .hint b{color:var(--ember);font-weight:600}
+
+/* ============================================================
+   FASTING — carved channel with teal liquid
+   ============================================================ */
+.fasting-body{flex:1;overflow-y:auto;padding:0 20px 100px;scrollbar-width:none}
+.fasting-body::-webkit-scrollbar{display:none}
+
+.fast-hero{
+  padding:28px 22px 24px;border-radius:28px;
+  background:var(--surface);
+  margin-bottom:18px;
+  box-shadow:
+    inset var(--lx) var(--ly) 16px var(--sh-strong),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 12px var(--hl);
+  text-align:center;
+}
+.fast-eyebrow{
+  font-family:'Noto Kufi Arabic',sans-serif;
+  font-size:16px;font-weight:700;color:var(--text);
+}
+.fast-lbl{
+  font-size:11px;color:var(--dim);letter-spacing:.16em;
+  text-transform:uppercase;font-weight:600;
+  margin-top:16px;
+}
+.fast-count{
+  font-family:'Noto Kufi Arabic',sans-serif;
+  font-size:52px;font-weight:800;line-height:1;
+  color:var(--brass);margin-top:8px;
+  text-shadow:0 1px 0 rgba(0,0,0,.7);
+}
+.fast-count .sec{font-size:22px;opacity:.55;font-weight:600}
+.fast-since{
+  font-size:11.5px;color:var(--dim);margin-top:10px;
+  font-feature-settings:'tnum';
+}
+
+/* THE CARVED CHANNEL */
+.channel-wrap{
+  padding:22px 20px;border-radius:22px;
+  background:var(--surface);margin-bottom:18px;
+}
+.channel-lbls{
+  display:flex;justify-content:space-between;
+  font-size:10.5px;color:var(--dim);
+  margin-bottom:14px;
+  font-family:'IBM Plex Sans Arabic',sans-serif;
+}
+.channel-lbls b{
+  font-family:'Noto Kufi Arabic',sans-serif;
+  font-size:12px;font-weight:600;
+  font-feature-settings:'tnum';
+}
+.channel-lbls .end{text-align:left}
+.channel-lbls .end b{color:var(--ember)}
+.channel-lbls .start{text-align:right}
+.channel-lbls .start b{color:var(--teal)}
+
+.channel{
+  position:relative;height:56px;border-radius:12px;
+  box-shadow:
+    inset var(--lx-l) var(--ly-l) 10px var(--sh),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 8px var(--hl);
+  overflow:hidden;
+}
+/* the liquid inside — from Imsak (right) to now */
+.channel-liquid{
+  position:absolute;top:3px;bottom:3px;
+  right:3px;
+  width:calc(81.6% - 6px);
+  border-radius:9px;
+  background:linear-gradient(to left,
+    rgba(109,212,200,.55) 0%,
+    rgba(109,212,200,.75) 40%,
+    rgba(140,225,215,.85) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.3),
+    inset 0 -1px 0 rgba(0,0,0,.15),
+    0 0 20px rgba(109,212,200,.3);
+}
+.channel-liquid::before{
+  /* top surface highlight */
+  content:"";position:absolute;top:0;left:0;right:0;height:30%;
+  background:linear-gradient(to bottom,rgba(255,255,255,.4),transparent);
+  border-radius:9px 9px 0 0;
+}
+/* the "now" edge — a bright brass line where liquid ends */
+.channel-now-edge{
+  position:absolute;top:0;bottom:0;
+  right:calc(81.6% - 1.5px);
+  width:3px;
+  background:linear-gradient(to bottom,rgba(232,201,122,.6),rgba(255,248,224,.95),rgba(232,201,122,.6));
+  box-shadow:0 0 12px rgba(240,200,117,.7);
+}
+/* landmarks inside the channel */
+.channel-landmarks{
+  position:absolute;inset:0;
+  pointer-events:none;
+}
+.landmark{
+  position:absolute;top:50%;transform:translate(50%,-50%);
+  width:1.5px;height:12px;
+  background:rgba(80,80,72,.5);
+  border-radius:1px;
+}
+.landmark.imsak{right:2%;background:var(--teal);height:16px}
+.landmark.fajr{right:10%}
+.landmark.dhuhr{right:50%}
+.landmark.asr{right:67%}
+.landmark.iftar{right:98%;background:var(--ember);height:16px}
+
+/* anchors grid below */
+.anchors{
+  display:grid;grid-template-columns:1fr 1fr;gap:10px;
+  margin-bottom:16px;
+}
+.anc{
+  padding:14px 16px;border-radius:16px;
+  background:var(--surface);
+  box-shadow:
+    inset var(--lx-l) var(--ly-l) 8px var(--sh),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 6px var(--hl);
+}
+.anc .al{
+  font-size:10px;color:var(--dim);letter-spacing:.08em;
+  text-transform:uppercase;font-weight:600;
+}
+.anc .av{
+  font-family:'Noto Kufi Arabic',sans-serif;
+  font-size:17px;font-weight:600;color:var(--text);
+  margin-top:4px;font-feature-settings:'tnum';
+}
+.anc.teal .av{color:var(--teal)}
+.anc.brass .av{color:var(--brass)}
+.anc.ember .av{color:var(--ember)}
+
+.catalog-title{
+  font-size:10.5px;font-weight:600;letter-spacing:.1em;
+  color:var(--dim);text-transform:uppercase;
+  padding:0 4px 10px;
+}
+.catalog-row{
+  padding:12px 16px;border-radius:14px;background:var(--surface);
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:8px;
+  box-shadow:
+    inset var(--lx-l) var(--ly-l) 6px var(--sh),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 4px var(--hl);
+}
+.cat-n{font-size:13px;font-weight:500;color:var(--text)}
+.cat-c{font-size:10px;color:var(--dim);margin-top:2px}
+.cat-cells{display:flex;gap:2px;margin-top:5px}
+.cat-cell{
+  width:4px;height:9px;border-radius:1px;background:var(--teal);
+  box-shadow:inset 0 -1px 1px rgba(0,0,0,.3);
+}
+.cat-cell.brass{background:var(--brass-deep)}
+.cat-src{
+  font-size:10px;color:var(--dim);
+  font-feature-settings:'tnum';
+}
+
+/* ============================================================
+   TIMES — recessed list
+   ============================================================ */
+.times-body{flex:1;overflow-y:auto;padding:0 20px 100px;scrollbar-width:none}
+.times-body::-webkit-scrollbar{display:none}
+.times-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.time-row{
+  padding:14px 18px;border-radius:18px;
+  background:var(--surface);
+  display:flex;justify-content:space-between;align-items:center;
+  box-shadow:
+    inset var(--lx-l) var(--ly-l) 10px var(--sh),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 8px var(--hl);
+}
+.time-row.next{
+  box-shadow:
+    inset var(--lx-l) var(--ly-l) 10px var(--sh),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 8px var(--hl),
+    0 0 0 1.5px rgba(255,133,102,.25);
+}
+.time-row.current{
+  box-shadow:
+    inset var(--lx-l) var(--ly-l) 10px var(--sh),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 8px var(--hl),
+    0 0 0 1.5px rgba(232,201,122,.35);
+}
+.time-row .tl{flex:1}
+.time-row .tn{
+  font-size:14.5px;font-weight:500;color:var(--text);
+  display:flex;align-items:center;gap:6px;
+}
+.time-row .tn .tmrw{
+  font-size:10px;color:var(--dim);
+  padding:1px 6px;border-radius:4px;
+  box-shadow:inset 1px 1px 2px var(--sh),inset -1px -1px 1px var(--hl);
+}
+.time-row .tw{
+  font-size:10.5px;color:var(--dim);
+  margin-top:3px;font-feature-settings:'tnum';
+}
+.time-row .tr-right{text-align:left;flex-shrink:0}
+.time-row .tt{
+  font-family:'Noto Kufi Arabic',sans-serif;
+  font-size:16px;font-weight:600;color:var(--text);
+  font-feature-settings:'tnum';line-height:1;
+}
+.time-row .ts{
+  font-size:9.5px;font-weight:600;color:var(--dim-soft);
+  margin-top:5px;
+  letter-spacing:.03em;
+}
+.time-row.current .tt{color:var(--brass)}
+.time-row.current .tn{color:var(--text);font-weight:600}
+.time-row.next .tt{color:var(--ember);text-shadow:0 0 8px rgba(255,133,102,.3)}
+.time-row.next .ts{color:var(--ember)}
+.time-row.passed .tn,.time-row.passed .tt{color:var(--dim-soft)}
+
+.cta-card{
+  padding:14px 16px;border-radius:16px;background:var(--surface);
+  display:flex;align-items:center;gap:12px;
+  box-shadow:
+    var(--lx-s) var(--ly-s) 12px var(--sh),
+    calc(var(--lx-sl) * -1) calc(var(--ly-sl) * -1) 8px var(--hl);
+  margin-bottom:10px;
+}
+.cta-card .ic{
+  width:32px;height:32px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--surface);
+  box-shadow:
+    inset var(--lx-l) var(--ly-l) 4px var(--sh),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 3px var(--hl);
+  color:var(--teal);
+}
+.cta-card .ic svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
+.cta-card .ct{flex:1}
+.cta-card .ct h4{font-size:12.5px;font-weight:600;color:var(--text)}
+.cta-card .ct p{font-size:10.5px;color:var(--dim);margin-top:2px}
+.cta-card .chev{width:12px;height:12px;stroke:var(--dim);fill:none;stroke-width:2}
+
+/* ============================================================
+   CALENDAR — neumorph grid
+   ============================================================ */
+.cal-body{flex:1;overflow-y:auto;padding:0 20px 100px;scrollbar-width:none}
+.cal-body::-webkit-scrollbar{display:none}
+
+.axis-toggle{
+  display:flex;border-radius:14px;padding:4px;
+  background:var(--surface);
+  box-shadow:
+    inset var(--lx-l) var(--ly-l) 6px var(--sh),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 5px var(--hl);
+  margin-bottom:16px;
+}
+.axis-btn{
+  flex:1;padding:9px 0;border:none;background:transparent;
+  color:var(--dim);font-family:inherit;font-size:12px;font-weight:500;
+  border-radius:11px;cursor:pointer;transition:all .2s;
+}
+.axis-btn.active{
+  color:var(--brass);font-weight:600;
+  box-shadow:
+    var(--lx-l) var(--ly-l) 6px var(--sh),
+    calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 5px var(--hl);
+}
+
+.month-head{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:14px;
+}
+.month-arrow{
+  width:36px;height:36px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--surface);
+  box-shadow:
+    var(--lx-l) var(--ly-l) 8px var(--sh),
+    calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 6px var(--hl);
+  cursor:pointer;
+}
+.month-arrow svg{width:13px;height:13px;stroke:var(--dim);fill:none;stroke-width:2}
+.month-tb{text-align:center;flex:1}
+.month-tb .mt{
+  font-family:'Noto Kufi Arabic',sans-serif;
+  font-size:15.5px;font-weight:700;color:var(--text);
+}
+.month-tb .ms{font-size:10px;color:var(--dim);margin-top:2px}
+
+.month-grid{
+  display:grid;grid-template-columns:repeat(7,1fr);gap:5px;
+  margin-bottom:14px;
+}
+.wk{
+  font-size:9.5px;font-weight:600;color:var(--dim-soft);
+  text-align:center;padding:6px 0 8px;letter-spacing:.02em;
+}
+.cell{
+  position:relative;height:52px;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  padding:6px 0 4px;border-radius:10px;
+  cursor:pointer;background:var(--surface);
+  transition:box-shadow .25s;
+}
+.cell .ch{
+  font-family:'Noto Kufi Arabic',sans-serif;
+  font-size:13.5px;font-weight:500;
+  color:var(--text);line-height:1;
+}
+.cell .cg{
+  font-size:8.5px;color:var(--dim-soft);
+  margin-top:2px;font-feature-settings:'tnum';
+  opacity:.7;
+}
+/* flat cells have no shadow — only significant ones do */
+.cell.raised{
+  box-shadow:
+    var(--lx-l) var(--ly-l) 6px var(--sh),
+    calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 4px var(--hl);
+}
+.cell.recessed{
+  box-shadow:
+    inset var(--lx-l) var(--ly-l) 5px var(--sh),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 4px var(--hl);
+}
+/* fasting day — subtle teal tint + raised */
+.cell.fast{background:linear-gradient(145deg,#2D312E,#262B28)}
+.cell.fast .ch{color:var(--teal);font-weight:600}
+.cell.fast.raised{box-shadow:var(--lx-l) var(--ly-l) 6px var(--sh),calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 4px rgba(109,212,200,.06)}
+/* occasion — cream/gold tint + raised */
+.cell.occ{background:linear-gradient(145deg,#302D26,#282520)}
+.cell.occ .ch{color:var(--brass);font-weight:600}
+.cell.occ.raised{box-shadow:var(--lx-l) var(--ly-l) 6px var(--sh),calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 4px rgba(232,201,122,.06)}
+/* major — brass text bolder, raised with stronger highlight */
+.cell.major{background:linear-gradient(145deg,#332E24,#2A261C)}
+.cell.major .ch{color:var(--brass);font-weight:700}
+.cell.major.raised{
+  box-shadow:
+    var(--lx-l) var(--ly-l) 7px var(--sh),
+    calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 5px rgba(232,201,122,.12);
+}
+/* today — gold ring via box-shadow */
+.cell.today{
+  box-shadow:
+    inset var(--lx-l) var(--ly-l) 5px var(--sh),
+    inset calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 4px var(--hl),
+    0 0 0 1.5px rgba(232,201,122,.45);
+}
+.cell.today .ch{color:var(--brass)}
+.cell.today::after{
+  content:"";position:absolute;bottom:4px;left:50%;transform:translateX(-50%);
+  width:10px;height:2px;background:var(--ember);border-radius:1px;
+}
+.cell.faded{opacity:.25;pointer-events:none}
+
+.cal-legend{
+  display:flex;gap:14px;flex-wrap:wrap;
+  margin-bottom:16px;padding:0 4px;
+}
+.leg-item{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--dim)}
+.leg-swatch{
+  width:12px;height:12px;border-radius:4px;background:var(--surface);
+}
+.leg-swatch.flat{box-shadow:none}
+.leg-swatch.fast{background:linear-gradient(145deg,#2D312E,#262B28);box-shadow:var(--lx-l) var(--ly-l) 3px var(--sh),calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 2px rgba(109,212,200,.1)}
+.leg-swatch.occ{background:linear-gradient(145deg,#302D26,#282520);box-shadow:var(--lx-l) var(--ly-l) 3px var(--sh),calc(var(--lx-l) * -1) calc(var(--ly-l) * -1) 2px rgba(232,201,122,.1)}
+.leg-swatch.today{box-shadow:0 0 0 1.5px rgba(232,201,122,.45)}
+
+.drift-card{
+  padding:16px 18px;border-radius:18px;background:var(--surface);
+  margin-bottom:10px;
+  box-shadow:
+    var(--lx-s) var(--ly-s) 12px var(--sh),
+    calc(var(--lx-sl) * -1) calc(var(--ly-sl) * -1) 8px var(--hl);
+  cursor:pointer;
+}
+.drift-hdr{display:flex;align-items:center;gap:10px}
+.drift-hdr .di{width:15px;height:15px;stroke:var(--brass);fill:none;stroke-width:2}
+.drift-hdr .dl{font-size:12px;color:var(--text);flex:1;font-weight:500}
+.drift-hdr .dv{
+  font-family:'Noto Kufi Arabic',sans-serif;
+  font-size:12.5px;font-weight:600;color:var(--brass);
+  font-feature-settings:'tnum';
+}
+
+/* ============================================================
+   LIGHT ROTATION STRIP
+   ============================================================ */
+.light-strip{
+  max-width:1500px;margin:0 auto 56px;
+  padding:32px 24px;border-radius:24px;
+  background:#262723;
+  box-shadow:
+    20px 20px 40px rgba(0,0,0,.6),
+    -20px -20px 40px rgba(255,250,235,.03);
+}
+.light-strip h3{
+  font-family:'Noto Kufi Arabic',sans-serif;
+  font-size:16px;font-weight:700;color:#EBE8E0;margin-bottom:6px;
+  text-align:center;
+}
+.light-strip p{
+  font-size:12px;color:var(--dim);text-align:center;
+  max-width:600px;margin:0 auto 28px;line-height:1.8;
+}
+.light-strip b{color:var(--brass)}
+
+.phase-row{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:16px;
+  margin-bottom:28px;
+}
+.phase{
+  text-align:center;
+  padding:20px 8px;border-radius:16px;
+  background:#2B2C28;
+  --lx:4px;--ly:4px;--lx-l:3px;--ly-l:3px;
+}
+.phase .label{
+  font-family:'Noto Kufi Arabic',sans-serif;
+  font-size:11.5px;font-weight:600;color:var(--brass);
+  margin-bottom:4px;
+}
+.phase .time{
+  font-size:10.5px;color:var(--dim);margin-bottom:14px;
+  font-feature-settings:'tnum';
+}
+.phase .sample{
+  width:44px;height:44px;border-radius:50%;
+  margin:0 auto;
+  background:var(--surface);
+  box-shadow:
+    var(--lx) var(--ly) 10px rgba(0,0,0,.55),
+    calc(var(--lx) * -1) calc(var(--ly) * -1) 6px rgba(255,250,235,.055);
+}
+
+.phase.fajr{--lx:-4px;--ly:4px}
+.phase.dhuhr{--lx:0px;--ly:5px}
+.phase.asr{--lx:3px;--ly:4px}
+.phase.maghrib{--lx:4px;--ly:3px}
+.phase.isha{--lx:0px;--ly:4px}
+
+.phase.fajr .sample{box-shadow:inset -3px 3px 8px rgba(0,0,0,.5),inset 3px -3px 6px rgba(255,250,235,.08)}
+.phase.dhuhr .sample{box-shadow:inset 0 5px 10px rgba(0,0,0,.6),inset 0 -4px 6px rgba(255,250,235,.06)}
+.phase.asr .sample{box-shadow:inset 3px 4px 10px rgba(0,0,0,.55),inset -3px -3px 6px rgba(255,250,235,.055)}
+.phase.maghrib .sample{box-shadow:inset 4px 3px 10px rgba(0,0,0,.55),inset -3px -3px 6px rgba(255,235,180,.08)}
+.phase.isha .sample{box-shadow:inset 0 4px 8px rgba(0,0,0,.5),inset 0 -3px 5px rgba(255,250,235,.06)}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="intro">
+    <h1>الميقات · نيومورفيزم</h1>
+    <p>
+      <b>الجلد الخارجي:</b> سطح فحمي واحد، كل عنصر منه إمّا منقوش فيه أو بارز منه.
+      <b>الإضافة:</b> مصدر الضوء يدور مع الشمس — الظلال تتغير حسب موضعها في السماء.
+    </p>
+  </div>
+
+  <div class="grid">
+
+    <!-- ============ HOME ============ -->
+    <div class="frame">
+      <div class="frame-label"><b>الرئيسية</b>شريط الشمس + العد التنازلي</div>
+      <div class="phone">
+        <div class="status">
+          <span class="num">٣:٠٠</span>
+          <div class="icons">
+            <svg width="17" height="11" viewBox="0 0 17 11"><path d="M1 8V10M4 6V10M7 3.5V10M10 1.5V10M13 .5V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 9.5A1.2 1.2 0 1 1 7.49 9.5M3.5 6.5A5.5 5.5 0 0 1 11.5 6.5M1 3.5A10 10 0 0 1 14 3.5" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>
+            <svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="20" height="10" rx="2.5" stroke="currentColor" fill="none"/><rect x="2" y="2" width="15" height="7" rx="1" fill="currentColor"/><path d="M22 4V7" stroke="currentColor" stroke-width="1.5"/></svg>
+          </div>
+        </div>
+        <div class="header">
+          <div class="city">القاهرة</div>
+          <div class="date">الاثنين · <span class="num">٢٤</span> جمادى الأولى</div>
+        </div>
+
+        <div class="home-body">
+          <!-- HERO -->
+          <div class="hero-well">
+            <div class="hero-lbl">المغرب بعد</div>
+            <div class="hero-name">الإفطار</div>
+            <div class="hero-time"><span class="num">٢:١٦</span><span class="sec num">:٤٢</span></div>
+            <div class="hero-sub">الإقامة <span class="num">٥:٢١ م</span> · القاهرة</div>
+          </div>
+
+          <!-- SUN TRACK -->
+          <div class="sun-track-wrap">
+            <div class="sun-track-lbl">
+              <span>مسار الشمس</span>
+              <span class="pos">بين العصر والمغرب</span>
+            </div>
+            <div class="sun-track">
+              <div class="tick big" style="right:0%"></div>
+              <div class="tick" style="right:9.8%"></div>
+              <div class="tick" style="right:50%"></div>
+              <div class="tick" style="right:67.2%"></div>
+              <div class="tick next" style="right:90%"></div>
+              <div class="tick" style="right:100%"></div>
+              <div class="sun-disc" style="right:73.1%"></div>
+            </div>
+            <div class="sun-labels">
+              <div class="lbl"><span>فجر</span><span class="t num">٥:١٢</span></div>
+              <div class="lbl"><span>شروق</span><span class="t num">٦:٣١</span></div>
+              <div class="lbl"><span>ظهر</span><span class="t num">١١:٥٤</span></div>
+              <div class="lbl"><span>عصر</span><span class="t num">٢:١٢</span></div>
+              <div class="lbl next"><span>مغرب</span><span class="t num">٥:١٦</span></div>
+              <div class="lbl"><span>عشاء</span><span class="t num">٦:٣٦</span></div>
+            </div>
+          </div>
+
+          <!-- PRAYER GRID -->
+          <div class="prayer-grid">
+            <div class="p-cell passed"><span class="pn">فجر</span><span class="pt num">٥:١٢</span></div>
+            <div class="p-cell passed"><span class="pn">شروق</span><span class="pt num">٦:٣١</span></div>
+            <div class="p-cell passed"><span class="pn">ظهر</span><span class="pt num">١١:٥٤</span></div>
+            <div class="p-cell passed"><span class="pn">عصر</span><span class="pt num">٢:١٢</span></div>
+            <div class="p-cell next"><span class="pn">مغرب</span><span class="pt num">٥:١٦</span></div>
+            <div class="p-cell"><span class="pn">عشاء</span><span class="pt num">٦:٣٦</span></div>
+          </div>
+
+          <!-- FASTING -->
+          <div class="fast-card">
+            <div>
+              <div class="fl">صائم · منذ الإمساك</div>
+              <div class="fv teal"><span class="num">١٠:٠٣</span> · متبقٍ <span class="num">٢:١٦</span></div>
+            </div>
+            <div style="text-align:left">
+              <div class="fl">أتممت</div>
+              <div class="fv"><span class="num">٨١٪</span></div>
+            </div>
+          </div>
+        </div>
+
+        <nav class="neo-nav">
+          <div class="neo-nav-item active"><svg viewBox="0 0 24 24"><path d="M3 11 L12 3 L21 11 L21 20 L3 20 Z"/></svg>الرئيسية</div>
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7 L12 12 L15 14"/></svg>المواقيت</div>
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3 L12 21" stroke-dasharray="2,3"/></svg>الصيام</div>
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><line x1="4" y1="10" x2="20" y2="10"/></svg>التقويم</div>
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><path d="M12 3 Q14 8 14 11 Q16 10 16 12 Q16 15 14 17 Q14 20 12 21 Q10 20 10 17 Q8 15 8 12 Q8 10 10 11 Q10 8 12 3 Z"/></svg>الطاعات</div>
+        </nav>
+      </div>
+    </div>
+
+    <!-- ============ QIBLA ============ -->
+    <div class="frame">
+      <div class="frame-label"><b>القبلة</b>النيومورفيزم في أنقى صوره</div>
+      <div class="phone">
+        <div class="status">
+          <span class="num">٣:٠٠</span>
+          <div class="icons">
+            <svg width="17" height="11" viewBox="0 0 17 11"><path d="M1 8V10M4 6V10M7 3.5V10M10 1.5V10M13 .5V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 9.5A1.2 1.2 0 1 1 7.49 9.5M3.5 6.5A5.5 5.5 0 0 1 11.5 6.5M1 3.5A10 10 0 0 1 14 3.5" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>
+            <svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="20" height="10" rx="2.5" stroke="currentColor" fill="none"/><rect x="2" y="2" width="15" height="7" rx="1" fill="currentColor"/><path d="M22 4V7" stroke="currentColor" stroke-width="1.5"/></svg>
+          </div>
+        </div>
+        <div class="header">
+          <div class="city">القاهرة</div>
+          <div class="date">الاثنين · <span class="num">٢٤</span> جمادى الأولى</div>
+        </div>
+
+        <div class="qibla-body">
+          <div class="compass-wrap">
+            <div class="compass-outer"></div>
+            <div class="compass-inner"></div>
+            <div class="compass-ticks"></div>
+            <span class="compass-cardinal n">ش</span>
+            <span class="compass-cardinal s">ج</span>
+            <span class="compass-cardinal e">شرق</span>
+            <span class="compass-cardinal w">غرب</span>
+            <div class="kaaba-mark"></div>
+            <div class="needle"></div>
+          </div>
+
+          <div class="qibla-readout">
+            <div class="lbl">اتجاه القبلة</div>
+            <div class="deg"><span class="num">١٣٦</span><span class="sym">°</span></div>
+            <div class="hint">أدر الجهاز حتى تصطف الإبرة — <b>حالياً ١٦° يمين</b></div>
+          </div>
+        </div>
+
+        <nav class="neo-nav">
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><path d="M3 11 L12 3 L21 11 L21 20 L3 20 Z"/></svg>الرئيسية</div>
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7 L12 12 L15 14"/></svg>المواقيت</div>
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3 L12 21" stroke-dasharray="2,3"/></svg>الصيام</div>
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><line x1="4" y1="10" x2="20" y2="10"/></svg>التقويم</div>
+          <div class="neo-nav-item active"><svg viewBox="0 0 24 24"><path d="M12 3 Q14 8 14 11 Q16 10 16 12 Q16 15 14 17 Q14 20 12 21 Q10 20 10 17 Q8 15 8 12 Q8 10 10 11 Q10 8 12 3 Z"/></svg>الطاعات</div>
+        </nav>
+      </div>
+    </div>
+
+    <!-- ============ FASTING ============ -->
+    <div class="frame">
+      <div class="frame-label"><b>الصيام</b>قناة منقوشة بسائل فيروزي</div>
+      <div class="phone">
+        <div class="status">
+          <span class="num">٣:٠٠</span>
+          <div class="icons">
+            <svg width="17" height="11" viewBox="0 0 17 11"><path d="M1 8V10M4 6V10M7 3.5V10M10 1.5V10M13 .5V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 9.5A1.2 1.2 0 1 1 7.49 9.5M3.5 6.5A5.5 5.5 0 0 1 11.5 6.5M1 3.5A10 10 0 0 1 14 3.5" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>
+            <svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="20" height="10" rx="2.5" stroke="currentColor" fill="none"/><rect x="2" y="2" width="15" height="7" rx="1" fill="currentColor"/><path d="M22 4V7" stroke="currentColor" stroke-width="1.5"/></svg>
+          </div>
+        </div>
+        <div class="header">
+          <div class="city">القاهرة</div>
+          <div class="date">الاثنين · <span class="num">٢٤</span> جمادى الأولى</div>
+        </div>
+
+        <div class="fasting-body">
+          <div class="fast-hero">
+            <div class="fast-eyebrow">صيام الاثنين</div>
+            <div class="fast-lbl">الإفطار بعد</div>
+            <div class="fast-count"><span class="num">٢:١٦</span><span class="sec num">:٤٢</span></div>
+            <div class="fast-since">منذ الإمساك <span class="num">١٠:٠٣</span></div>
+          </div>
+
+          <div class="channel-wrap">
+            <div class="channel-lbls">
+              <div class="start">الإمساك <b><span class="num">٤:٥٧</span></b></div>
+              <div class="end">الإفطار <b><span class="num">٥:١٦</span></b></div>
+            </div>
+            <div class="channel">
+              <div class="channel-liquid"></div>
+              <div class="channel-now-edge"></div>
+              <div class="channel-landmarks">
+                <div class="landmark imsak"></div>
+                <div class="landmark fajr"></div>
+                <div class="landmark dhuhr"></div>
+                <div class="landmark asr"></div>
+                <div class="landmark iftar"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="anchors">
+            <div class="anc teal"><div class="al">الإمساك</div><div class="av"><span class="num">٤:٥٧</span></div></div>
+            <div class="anc teal"><div class="al">الفجر</div><div class="av"><span class="num">٥:١٢</span></div></div>
+            <div class="anc ember"><div class="al">الإفطار</div><div class="av"><span class="num">٥:١٦</span></div></div>
+            <div class="anc brass"><div class="al">فجر الغد</div><div class="av"><span class="num">٥:١٢</span></div></div>
+          </div>
+
+          <div class="catalog-title">أيام الصيام التطوّعة</div>
+          <div class="catalog-row">
+            <div>
+              <div class="cat-n">الأيام البيض</div>
+              <div class="cat-c">١٣ · ١٤ · ١٥</div>
+              <div class="cat-cells"><span class="cat-cell"></span><span class="cat-cell"></span><span class="cat-cell"></span></div>
+            </div>
+            <div class="cat-src">النسائي <span class="num">٢٤٢٢</span></div>
+          </div>
+          <div class="catalog-row">
+            <div>
+              <div class="cat-n">الاثنين والخميس</div>
+              <div class="cat-c">أسبوعياً</div>
+              <div class="cat-cells"><span class="cat-cell"></span><span class="cat-cell"></span></div>
+            </div>
+            <div class="cat-src">الترمذي <span class="num">٧٤٧</span></div>
+          </div>
+          <div class="catalog-row">
+            <div>
+              <div class="cat-n">عرفة</div>
+              <div class="cat-c">٩ ذي الحجة</div>
+              <div class="cat-cells"><span class="cat-cell brass"></span></div>
+            </div>
+            <div class="cat-src">مسلم <span class="num">١١٦٢</span></div>
+          </div>
+        </div>
+
+        <nav class="neo-nav">
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><path d="M3 11 L12 3 L21 11 L21 20 L3 20 Z"/></svg>الرئيسية</div>
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7 L12 12 L15 14"/></svg>المواقيت</div>
+          <div class="neo-nav-item active"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3 L12 21" stroke-dasharray="2,3"/></svg>الصيام</div>
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><line x1="4" y1="10" x2="20" y2="10"/></svg>التقويم</div>
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><path d="M12 3 Q14 8 14 11 Q16 10 16 12 Q16 15 14 17 Q14 20 12 21 Q10 20 10 17 Q8 15 8 12 Q8 10 10 11 Q10 8 12 3 Z"/></svg>الطاعات</div>
+        </nav>
+      </div>
+    </div>
+
+    <!-- ============ TIMES ============ -->
+    <div class="frame">
+      <div class="frame-label"><b>المواقيت</b>قائمة بحفر داخلي</div>
+      <div class="phone">
+        <div class="status">
+          <span class="num">٣:٠٠</span>
+          <div class="icons">
+            <svg width="17" height="11" viewBox="0 0 17 11"><path d="M1 8V10M4 6V10M7 3.5V10M10 1.5V10M13 .5V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 9.5A1.2 1.2 0 1 1 7.49 9.5M3.5 6.5A5.5 5.5 0 0 1 11.5 6.5M1 3.5A10 10 0 0 1 14 3.5" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>
+            <svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="20" height="10" rx="2.5" stroke="currentColor" fill="none"/><rect x="2" y="2" width="15" height="7" rx="1" fill="currentColor"/><path d="M22 4V7" stroke="currentColor" stroke-width="1.5"/></svg>
+          </div>
+        </div>
+        <div class="header">
+          <div class="city">القاهرة</div>
+          <div class="date">الاثنين · <span class="num">٢٤</span> جمادى الأولى</div>
+        </div>
+
+        <div class="times-body" style="padding-top:8px">
+          <div class="times-list">
+            <div class="time-row passed">
+              <div class="tl">
+                <div class="tn">الفجر</div>
+                <div class="tw">حتى الشروق · الإقامة <span class="num">٥:٢٧</span></div>
+              </div>
+              <div class="tr-right"><div class="tt">٥:١٢</div><div class="ts">مضى</div></div>
+            </div>
+            <div class="time-row passed">
+              <div class="tl">
+                <div class="tn">الشروق</div>
+                <div class="tw">بداية الضحى</div>
+              </div>
+              <div class="tr-right"><div class="tt">٦:٣١</div><div class="ts">مضى</div></div>
+            </div>
+            <div class="time-row passed">
+              <div class="tl">
+                <div class="tn">الظهر</div>
+                <div class="tw">حتى العصر · الإقامة <span class="num">١٢:٠٩</span></div>
+              </div>
+              <div class="tr-right"><div class="tt">١١:٥٤</div><div class="ts">مضى</div></div>
+            </div>
+            <div class="time-row current">
+              <div class="tl">
+                <div class="tn">العصر</div>
+                <div class="tw">حتى المغرب · منذ <span class="num">٠:٤٨</span></div>
+              </div>
+              <div class="tr-right"><div class="tt">٢:١٢</div><div class="ts">جارٍ</div></div>
+            </div>
+            <div class="time-row next">
+              <div class="tl">
+                <div class="tn">المغرب</div>
+                <div class="tw">الإفطار · الإقامة <span class="num">٥:٢١</span> · بعد <span class="num">٢:١٦</span></div>
+              </div>
+              <div class="tr-right"><div class="tt">٥:١٦</div><div class="ts">قادم</div></div>
+            </div>
+            <div class="time-row">
+              <div class="tl">
+                <div class="tn">العشاء</div>
+                <div class="tw">حتى منتصف الليل</div>
+              </div>
+              <div class="tr-right"><div class="tt">٦:٣٦</div><div class="ts"></div></div>
+            </div>
+          </div>
+
+          <div class="cta-card">
+            <div class="ic"><svg viewBox="0 0 24 24"><circle cx="5" cy="19" r="2" fill="currentColor" stroke="none"/><circle cx="19" cy="5" r="2" fill="currentColor" stroke="none"/><line x1="6.5" y1="17.5" x2="17.5" y2="6.5" stroke-dasharray="2,3"/></svg></div>
+            <div class="ct">
+              <h4>احسب بين ميقاتين</h4>
+              <p>المسافة بين أي لحظتين</p>
+            </div>
+            <svg class="chev" viewBox="0 0 14 14"><polyline points="5 3 9 7 5 11"/></svg>
+          </div>
+
+          <div class="cta-card">
+            <div class="ic" style="color:var(--brass)"><svg viewBox="0 0 24 24"><path d="M12 3 Q14 8 14 11 Q16 10 16 12 Q16 15 14 17 Q14 20 12 21 Q10 20 10 17 Q8 15 8 12 Q8 10 10 11 Q10 8 12 3 Z"/></svg></div>
+            <div class="ct">
+              <h4>مواقيت العبادات الأخرى</h4>
+              <p>الأسحار · الثلث الأخير · الضحى</p>
+            </div>
+            <svg class="chev" viewBox="0 0 14 14"><polyline points="5 3 9 7 5 11"/></svg>
+          </div>
+        </div>
+
+        <nav class="neo-nav">
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><path d="M3 11 L12 3 L21 11 L21 20 L3 20 Z"/></svg>الرئيسية</div>
+          <div class="neo-nav-item active"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7 L12 12 L15 14"/></svg>المواقيت</div>
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3 L12 21" stroke-dasharray="2,3"/></svg>الصيام</div>
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><line x1="4" y1="10" x2="20" y2="10"/></svg>التقويم</div>
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><path d="M12 3 Q14 8 14 11 Q16 10 16 12 Q16 15 14 17 Q14 20 12 21 Q10 20 10 17 Q8 15 8 12 Q8 10 10 11 Q10 8 12 3 Z"/></svg>الطاعات</div>
+        </nav>
+      </div>
+    </div>
+
+    <!-- ============ CALENDAR ============ -->
+    <div class="frame">
+      <div class="frame-label"><b>التقويم</b>الشبكة تحكم البارز والمسطّح</div>
+      <div class="phone">
+        <div class="status">
+          <span class="num">٣:٠٠</span>
+          <div class="icons">
+            <svg width="17" height="11" viewBox="0 0 17 11"><path d="M1 8V10M4 6V10M7 3.5V10M10 1.5V10M13 .5V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 9.5A1.2 1.2 0 1 1 7.49 9.5M3.5 6.5A5.5 5.5 0 0 1 11.5 6.5M1 3.5A10 10 0 0 1 14 3.5" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>
+            <svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="20" height="10" rx="2.5" stroke="currentColor" fill="none"/><rect x="2" y="2" width="15" height="7" rx="1" fill="currentColor"/><path d="M22 4V7" stroke="currentColor" stroke-width="1.5"/></svg>
+          </div>
+        </div>
+        <div class="header">
+          <div class="city">القاهرة</div>
+          <div class="date">الاثنين · <span class="num">٢٤</span> جمادى الأولى</div>
+        </div>
+
+        <div class="cal-body" style="padding-top:8px">
+          <div class="axis-toggle">
+            <button class="axis-btn active">هجري</button>
+            <button class="axis-btn">ميلادي</button>
+          </div>
+
+          <div class="month-head">
+            <div class="month-arrow"><svg viewBox="0 0 14 14"><polyline points="5 3 9 7 5 11"/></svg></div>
+            <div class="month-tb">
+              <div class="mt">جمادى الأولى ١٤٤٧</div>
+              <div class="ms">نوفمبر — ديسمبر ٢٠٢٥</div>
+            </div>
+            <div class="month-arrow"><svg viewBox="0 0 14 14"><polyline points="9 3 5 7 9 11"/></svg></div>
+          </div>
+
+          <div class="month-grid">
+            <div class="wk">سبت</div><div class="wk">أحد</div><div class="wk">اثنين</div><div class="wk">ثلاثاء</div><div class="wk">أربعاء</div><div class="wk">خميس</div><div class="wk">جمعة</div>
+
+            <div class="cell"><div class="ch">١</div><div class="cg">١</div></div>
+            <div class="cell"><div class="ch">٢</div><div class="cg">٢</div></div>
+            <div class="cell fast raised"><div class="ch">٣</div><div class="cg">٣</div></div>
+            <div class="cell"><div class="ch">٤</div><div class="cg">٤</div></div>
+            <div class="cell"><div class="ch">٥</div><div class="cg">٥</div></div>
+            <div class="cell fast raised"><div class="ch">٦</div><div class="cg">٦</div></div>
+            <div class="cell"><div class="ch">٧</div><div class="cg">٧</div></div>
+
+            <div class="cell"><div class="ch">٨</div><div class="cg">٨</div></div>
+            <div class="cell"><div class="ch">٩</div><div class="cg">٩</div></div>
+            <div class="cell fast raised"><div class="ch">١٠</div><div class="cg">١٠</div></div>
+            <div class="cell"><div class="ch">١١</div><div class="cg">١١</div></div>
+            <div class="cell"><div class="ch">١٢</div><div class="cg">١٢</div></div>
+            <div class="cell fast raised"><div class="ch">١٣</div><div class="cg">١٣</div></div>
+            <div class="cell fast raised"><div class="ch">١٤</div><div class="cg">١٤</div></div>
+
+            <div class="cell fast raised"><div class="ch">١٥</div><div class="cg">١٥</div></div>
+            <div class="cell"><div class="ch">١٦</div><div class="cg">١٦</div></div>
+            <div class="cell fast raised"><div class="ch">١٧</div><div class="cg">١٧</div></div>
+            <div class="cell"><div class="ch">١٨</div><div class="cg">١٨</div></div>
+            <div class="cell"><div class="ch">١٩</div><div class="cg">١٩</div></div>
+            <div class="cell fast raised"><div class="ch">٢٠</div><div class="cg">٢٠</div></div>
+            <div class="cell"><div class="ch">٢١</div><div class="cg">٢١</div></div>
+
+            <div class="cell"><div class="ch">٢٢</div><div class="cg">٢٢</div></div>
+            <div class="cell"><div class="ch">٢٣</div><div class="cg">٢٣</div></div>
+            <div class="cell today fast"><div class="ch">٢٤</div><div class="cg">٢٤</div></div>
+            <div class="cell"><div class="ch">٢٥</div><div class="cg">٢٥</div></div>
+            <div class="cell"><div class="ch">٢٦</div><div class="cg">٢٦</div></div>
+            <div class="cell fast raised"><div class="ch">٢٧</div><div class="cg">٢٧</div></div>
+            <div class="cell"><div class="ch">٢٨</div><div class="cg">٢٨</div></div>
+
+            <div class="cell occ raised"><div class="ch">٢٩</div><div class="cg">٢٩</div></div>
+            <div class="cell occ raised"><div class="ch">٣٠</div><div class="cg">٣٠</div></div>
+            <div class="cell faded"><div class="ch">١</div><div class="cg">١</div></div>
+            <div class="cell faded"><div class="ch">٢</div><div class="cg">٢</div></div>
+            <div class="cell faded"><div class="ch">٣</div><div class="cg">٣</div></div>
+            <div class="cell faded"><div class="ch">٤</div><div class="cg">٤</div></div>
+            <div class="cell faded"><div class="ch">٥</div><div class="cg">٥</div></div>
+          </div>
+
+          <div class="cal-legend">
+            <div class="leg-item"><span class="leg-swatch flat"></span>يوم عادي</div>
+            <div class="leg-item"><span class="leg-swatch fast"></span>صيام</div>
+            <div class="leg-item"><span class="leg-swatch occ"></span>مناسبة</div>
+            <div class="leg-item"><span class="leg-swatch today"></span>اليوم</div>
+          </div>
+
+          <div class="drift-card">
+            <div class="drift-hdr">
+              <svg class="di" viewBox="0 0 16 16"><path d="M2 13 Q8 3 14 8"/><circle cx="14" cy="8" r="1.2" fill="currentColor"/></svg>
+              <span class="dl">انحراف الفجر · هذا الشهر</span>
+              <span class="dv">+<span class="num">١٨</span> د</span>
+            </div>
+          </div>
+        </div>
+
+        <nav class="neo-nav">
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><path d="M3 11 L12 3 L21 11 L21 20 L3 20 Z"/></svg>الرئيسية</div>
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7 L12 12 L15 14"/></svg>المواقيت</div>
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3 L12 21" stroke-dasharray="2,3"/></svg>الصيام</div>
+          <div class="neo-nav-item active"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><line x1="4" y1="10" x2="20" y2="10"/></svg>التقويم</div>
+          <div class="neo-nav-item"><svg viewBox="0 0 24 24"><path d="M12 3 Q14 8 14 11 Q16 10 16 12 Q16 15 14 17 Q14 20 12 21 Q10 20 10 17 Q8 15 8 12 Q8 10 10 11 Q10 8 12 3 Z"/></svg>الطاعات</div>
+        </nav>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- LIGHT ROTATION STRIP -->
+  <div class="light-strip">
+    <h3>دوران مصدر الضوء</h3>
+    <p>
+      الظلال في الواجهة ليست ثابتة. تتغيّر حسب <b>موقع الشمس الحقيقي</b> — عند الفجر تسقط يساراً (الشمس شرقاً = يمين الشاشة في العربية)، عند الظهر تسقط مباشرة، عند المغرب تسقط يميناً (الشمس غرباً = يسار الشاشة).
+    </p>
+    <div class="phase-row">
+      <div class="phase fajr">
+        <div class="label">الفجر</div>
+        <div class="time"><span class="num">٥:١٢</span></div>
+        <div class="sample"></div>
+      </div>
+      <div class="phase dhuhr">
+        <div class="label">الظهر</div>
+        <div class="time"><span class="num">١١:٥٤</span></div>
+        <div class="sample"></div>
+      </div>
+      <div class="phase asr">
+        <div class="label">العصر</div>
+        <div class="time"><span class="num">٢:١٢</span></div>
+        <div class="sample"></div>
+      </div>
+      <div class="phase maghrib">
+        <div class="label">المغرب</div>
+        <div class="time"><span class="num">٥:١٦</span></div>
+        <div class="sample"></div>
+      </div>
+      <div class="phase isha">
+        <div class="label">العشاء</div>
+        <div class="time"><span class="num">٦:٣٦</span></div>
+        <div class="sample"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

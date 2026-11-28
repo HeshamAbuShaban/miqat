@@ -179,10 +179,14 @@ print("7. fixed dark moments keep fixed light ink")
 required = {
     "app/src/main/java/app/miqat/ui/HeroCard.kt": "OnDark",
     "app/src/main/java/app/miqat/ui/FastingScreen.kt": "OnDark",
-    "app/src/main/java/app/miqat/ui/MiqatApp.kt": "pageWash()",
+    "app/src/main/java/app/miqat/ui/MiqatApp.kt": "MaterialTheme.colorScheme.background",
 }
 for path, token in required.items():
     note(token in sources[path], os.path.basename(path) + " keeps " + token)
+# v4: a single material, no decorative page gradient. The page still follows
+# the scheme — through `background` above, not through a two-stop wash.
+note("pageWash()" not in sources["app/src/main/java/app/miqat/ui/MiqatApp.kt"],
+     "no decorative gradient on the page")
 
 # ---------------------------------------------------------------- 8. widget theme
 print("8. the widget follows the app theme, and the pill floats")
@@ -249,7 +253,7 @@ print("11. screens use theme tokens; only the sky paints fixed ink")
 # NightBg. Fixed colours belong to the fixed moments (the sky, the fast bar,
 # the compass) because those keep their own ground in both themes.
 FIXED = (
-    "ui/Theme.kt", "ui/Sky.kt", "ui/HeroCard.kt",
+    "ui/Theme.kt", "ui/Neumorph.kt", "ui/Sky.kt", "ui/HeroCard.kt",
     "ui/FastingScreen.kt", "ui/QiblaScreen.kt", "/widget/",
 )
 raw = []

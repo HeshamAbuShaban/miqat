@@ -54,6 +54,11 @@ fun AppearanceSection(state: AppState, fmt: Fmt) {
             d.darkTheme,
         ) { v -> state.updateDisplay(d.copy(darkTheme = v)) }
         ToggleRow(
+            "تقليل العمق",
+            "لا دوران للضوء ولا ظلال ناعمة ولا حركة — لمن يزعجه العمق",
+            d.reducedMaterial,
+        ) { v -> state.updateDisplay(d.copy(reducedMaterial = v)) }
+        ToggleRow(
             "الأرقام العربية-الهندية",
             if (d.arabicIndicDigits) "٠١٢٣" else "0123",
             d.arabicIndicDigits,
