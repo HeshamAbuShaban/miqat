@@ -43,15 +43,6 @@ object Hijri {
         return today(g.timeInMillis, offsetDays)
     }
 
-    /** Weekday names indexed by java.util.Calendar.DAY_OF_WEEK − 1 (Sunday = 0). */
-    val WEEKDAYS_AR = listOf(
-        "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت",
-    )
-
-    /** Weekday name for a Calendar.DAY_OF_WEEK value (1 = Sunday … 7 = Saturday). */
-    fun weekdayAr(weekday: Int): String =
-        WEEKDAYS_AR.getOrElse(weekday - 1) { "" }
-
     /** Short "١٥ رمضان ١٤٤٧" style label (western digits kept for tabular clarity). */
     fun label(d: IslamicDay, arabicIndic: Boolean = false): String {
         val month = MONTHS_AR.getOrElse(d.hMonth - 1) { "" }

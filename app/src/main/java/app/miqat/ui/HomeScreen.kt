@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -77,6 +75,7 @@ fun HomeScreen(
     val paper = isLightTheme()
     val scheme = MaterialTheme.colorScheme
     val dim = if (paper) Neo.paperDim else Neo.dim
+    val faint = if (paper) Neo.paperDimSoft else Neo.dimSoft
     val brass = if (paper) Neo.paperBrass else Neo.brass
     val teal = if (paper) Neo.paperTeal else Neo.teal
     val ember = if (paper) Neo.paperEmber else Neo.ember
@@ -85,53 +84,52 @@ fun HomeScreen(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = Space.lg),
     ) {
         Spacer(Modifier.height(Space.md))
 
-        // 1 — the identity, ONE row (mockup `.header`):
-        // city right · date + approximate note left · More as a plain 48dp target
-        val cityLabel = if (state.usingGps) "موقعك الحالي" else state.city.ar.ifBlank { state.city.en }
-        val hijriToday = Hijri.today(now, state.display.hijriOffsetDays)
-        Row(
-            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                cityLabel,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                ),
-                color = scheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            Column(horizontalAlignment = Alignment.End) {
+        // 1 — the identity: the place and the day
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 Text(
-                    Hijri.weekdayAr(hijriToday.weekday) + " · " + Hijri.label(hijriToday, fmt.ar),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 11.sp),
-                    color = dim,
-                )
-                Text(
-                    IslamicDays.HIJRI_APPROX,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 10.sp),
-                    color = dim,
+                    if (state.usingGps) "موقعك الحالي" else state.city.ar.ifBlank { state.city.en },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = scheme.onSurface,
                 )
                 if (state.usingGps) {
                     Text(
                         "من نظام الموقع",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 10.sp),
+                        style = MaterialTheme.typography.labelSmall,
                         color = brass,
                     )
                 }
+                Text(
+                    Hijri.label(Hijri.today(now, state.display.hijriOffsetDays), fmt.ar),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = dim,
+                )
+                Text(
+                    IslamicDays.HIJRI_APPROX,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = faint,
+                )
             }
-            // a plain 48dp target, NO recessed well
+            Spacer(Modifier.width(Space.md))
+            // 30dp of visible mark, 48dp of touch target.
             Box(
                 Modifier
                     .size(48.dp)
                     .neuClickable(label = "المزيد", onClick = onOpenMore),
                 contentAlignment = Alignment.Center,
             ) {
-                BrandGlyph(kind = Glyph.GRID, active = false, size = 20.dp)
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .neuSurface(Radius.card, raised = false, depth = NeuDepth.SHALLOW),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BrandGlyph(kind = Glyph.GRID, active = false, size = 18.dp)
+                }
             }
         }
 
@@ -154,116 +152,66 @@ fun HomeScreen(
 
         Spacer(Modifier.height(Space.lg))
 
-        // 3 — THE hero and its instrument (mockup `.hero-well` + `.sun-track-wrap`)
+        // 3 — THE hero and its instrument
         HomeHero(
             state = state, fmt = fmt, times = times,
             tomorrowFajr = tomorrowHome.fajr,
             nowState = nowState,
-            cityLabel = cityLabel,
+            upcoming = upcomingMoments(timeline, nowMinutes),
         )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(Space.md))
         SunTrack(times = times, nowMinutes = nowMinutes, fmt = fmt)
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(Space.md))
 
         // 4 — the fasting window: honest copy, no claim about the person
         val imsakMinute = minutesOf(times.fajr) - state.imsakLeadMinutes
         val maghribMinute = minutesOf(times.maghrib)
         val tomorrowImsak = 1440 + minutesOf(tomorrowHome.fajr) - state.imsakLeadMinutes
         val fastingNow = nowMinutes >= imsakMinute && nowMinutes < maghribMinute
-        val imsakClock = fmt.hhmmShort(if (nowMinutes < imsakMinute) imsakMinute else tomorrowImsak % 1440)
         val fastLabel = if (fastingNow) "نافذة الصيام · منذ الإمساك" else "نافذة الصيام · إلى الإمساك"
-        val fastValue: String
-        val leftLabel: String
-        val leftValue: String
-        if (fastingNow) {
-            val elapsed = nowMinutes - imsakMinute
-            val remaining = (maghribMinute - nowMinutes).coerceAtLeast(0)
-            val pct = ((elapsed.toFloat() / (maghribMinute - imsakMinute).coerceAtLeast(1) * 100f))
-                .roundToInt().coerceIn(0, 100)
-            // mockup `.fv.teal`: مضى · متبقٍ on the right, مضى٪ on the left
-            fastValue = fmt.duration(elapsed) + " · متبقٍ " + fmt.duration(remaining)
-            leftLabel = "مضى"
-            leftValue = fmt.n(pct) + "٪"
-        } else {
-            val until = if (nowMinutes < imsakMinute) imsakMinute - nowMinutes else tomorrowImsak - nowMinutes
-            fastValue = "بعد " + fmt.duration(until) + " · الإمساك " + imsakClock
-            leftLabel = "الإمساك"
-            leftValue = imsakClock
+        val fastValue = when {
+            fastingNow -> fmt.duration(nowMinutes - imsakMinute)
+            nowMinutes < imsakMinute -> fmt.duration(imsakMinute - nowMinutes)
+            else -> fmt.duration(tomorrowImsak - nowMinutes)
         }
-        // mockup `.fast-card`: compact raised two-column, no arrow
-        Row(
+        val fastMeta = if (fastingNow) {
+            val pct = ((nowMinutes - imsakMinute).toFloat() /
+                (maghribMinute - imsakMinute).coerceAtLeast(1) * 100f)
+                .roundToInt().coerceIn(0, 100)
+            "مضى ${fmt.n(pct)}٪ من النافذة"
+        } else {
+            "الإمساك " + fmt.hhmmShort(
+                if (nowMinutes < imsakMinute) imsakMinute else tomorrowImsak % 1440,
+            )
+        }
+        Box(
             Modifier
                 .fillMaxWidth()
-                .neuSurface(Radius.card, raised = true, depth = NeuDepth.NORMAL)
+                .neuSurface(Radius.card, raised = true, depth = NeuDepth.DEEP)
                 .neuClickable(label = "التفاصيل في الصيام", onClick = onOpenFasting)
-                .padding(horizontal = 18.dp, vertical = 16.dp)
-                .heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(Space.lg),
         ) {
-            Column(Modifier.weight(1f)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(fastLabel, style = MaterialTheme.typography.labelMedium.copy(fontFamily = Plex), color = dim)
+                    Spacer(Modifier.height(Space.xs))
+                    Text(
+                        fastValue,
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontFamily = Kufi, fontFeatureSettings = TabularFigures,
+                        ),
+                        color = teal,
+                    )
+                    Text(fastMeta, style = MaterialTheme.typography.labelSmall.copy(fontFamily = Plex), color = dim)
+                }
                 Text(
-                    fastLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = Plex, fontSize = 10.sp, lineHeight = 10.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-                    ),
-                    color = dim,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    fastValue,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = Kufi, fontSize = 14.5.sp, lineHeight = 14.5.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                        fontFeatureSettings = TabularFigures,
-                        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-                    ),
-                    color = teal,
-                )
-            }
-            Spacer(Modifier.width(Space.md))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    leftLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = Plex, fontSize = 10.sp, lineHeight = 10.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-                    ),
-                    color = dim,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    leftValue,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = Kufi, fontSize = 14.5.sp, lineHeight = 14.5.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                        fontFeatureSettings = TabularFigures,
-                        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-                    ),
-                    color = scheme.onSurface,
+                    "←",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = faint,
                 )
             }
         }
-        Spacer(Modifier.height(18.dp))
-
-        // «بعد ذلك» — quiet, outside the hero, never inside its hierarchy
-        val upcoming = upcomingMoments(timeline, nowMinutes)
-        if (upcoming.isNotEmpty()) {
-            Text(
-                "بعد ذلك · " + upcoming.take(2).joinToString(" · ") {
-                    it.labelAr + " " + fmt.hhmmShort(it.minuteOfDay)
-                },
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = Plex, fontSize = 10.sp, lineHeight = 10.sp,
-                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-                ),
-                color = dim,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Space.md),
-            )
-            Spacer(Modifier.height(Space.lg))
-        }
+        Spacer(Modifier.height(Space.md))
 
         // 5 — three shortcuts, each a carved well (data-shaped, not a card)
         val saharMoment = timeline.firstOrNull { it.kind == Moments.SAHAR_START }
@@ -406,7 +354,6 @@ private fun upcomingMoments(timeline: List<Moment>, nowMinutes: Int): List<Momen
             it.minute > nowMinutes &&
                 it.isEvent &&
                 it.category != MomentCategory.FASTING &&
-                it.category != MomentCategory.PRAYER &&
                 it.kind != Moments.SUNRISE
         }
         .sortedBy { it.minute }

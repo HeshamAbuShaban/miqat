@@ -94,14 +94,13 @@ They are physical — RTL does **not** mirror them.
   `inset +lx +ly` leaves the top-left strip uncovered). Do not use one brush
   for both.
 - Compose has no `box-shadow`, and `Modifier.blur` is API 31+ (minSdk 24), so
-  the soft rim is a STACK of thin rounded-rect strokes with quadratic falloff
-  (12 layers over `NeuDepth` spread) under one directional brush, painted with
+  the soft rim is a two-pass linear-gradient stroke painted with
   `drawWithCache`. No Material elevation, no hard-coded offsets in screens.
 
 ## 4. Component Stylings
 
-- **Raised**: a faint-stack rim outside the shape + the surface fill on top.
-  **Recessed**: fill first, then the stack rim clipped inside the shape.
+- **Raised**: two gradient rims outside the shape + the surface fill on top.
+  **Recessed**: fill first, then the two rims clipped inside the shape.
 - Press: 2dp depress + `scale 0.97`, spring `dampingRatio 0.55 / stiffness
   420`, haptic immediately (`TextHandleMove` selection, `LongPress` commit,
   guarded `SEGMENT_TICK` toggle). Reduced material removes all of it.
