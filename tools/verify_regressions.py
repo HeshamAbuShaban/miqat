@@ -10,6 +10,9 @@ back — not a style opinion:
   3. palette drift      — a new hardcoded colour outside the approved set
   4. uncited text       — a source line with no verifiable citation
   5. monolith regression— a source file that grows past its recorded size
+  9. touch targets      — a clickable smaller than the 48dp platform minimum
+ 10. tiny type          — Arabic text below 10sp
+ 11. stray colour       — a fixed hex in a screen that must follow the theme
 
 Run with:  python3 -I tools/verify_regressions.py
 The baselines are snapshots of the CURRENT tree; changing them is an explicit
@@ -204,6 +207,61 @@ note("lightBands" in sources["app/src/main/java/app/miqat/ui/Sky.kt"]
 shell = sources["app/src/main/java/app/miqat/ui/MiqatApp.kt"]
 note("navigationBarsPadding()" in shell and "bottomBar = {" in shell,
      "the bottom bar is an inset floating pill")
+
+# ---------------------------------------------------------------- 9. targets
+print("9. every tap target is at least 48dp")
+# The home's «المزيد» mark was a 30dp circle (the smallest target in the app),
+# the tasbih counter 38dp and the calendar chrome 44dp: all below the platform
+# minimum. The VISUAL may stay small; the TARGET may not.
+small_targets = []
+for path, text in sources.items():
+    if not path.startswith("app/src/main/java/app/miqat/ui/"):
+        continue
+    for m in re.finditer(r"\.size\((\d+)\.dp\)", text):
+        if int(m.group(1)) >= 48:
+            continue
+        tail = text[m.end(): m.end() + 320]
+        cut = tail.find("Modifier")
+        chain = tail if cut == -1 else tail[:cut]
+        if ".clickable" in chain:
+            line = text.count("\n", 0, m.start()) + 1
+            small_targets.append(f"{os.path.basename(path)}:{line} = {m.group(1)}dp")
+note(not small_targets, "no clickable smaller than 48dp", ", ".join(small_targets))
+
+# ---------------------------------------------------------------- 10. type
+print("10. no type below 10sp")
+# 9sp «قادم» was the smallest type in the app; below 10sp Arabic loses its
+# dots at normal density.
+tiny = []
+for path, text in sources.items():
+    if not path.startswith("app/src/main/java/app/miqat/ui/"):
+        continue
+    for m in re.finditer(r"fontSize\s*=\s*(\d+(?:\.\d+)?)\.sp", text):
+        if float(m.group(1)) < 10:
+            line = text.count("\n", 0, m.start()) + 1
+            tiny.append(f"{os.path.basename(path)}:{line} = {m.group(1)}sp")
+note(not tiny, "no fontSize below 10sp", ", ".join(tiny))
+
+# ---------------------------------------------------------------- 11. colour
+print("11. screens use theme tokens; only the sky paints fixed ink")
+# The calendar legend carried EIGHT hardcoded hex values — a colour code the
+# grid never drew — and the scaffold carried its own near-black beside
+# NightBg. Fixed colours belong to the fixed moments (the sky, the fast bar,
+# the compass) because those keep their own ground in both themes.
+FIXED = (
+    "ui/Theme.kt", "ui/Sky.kt", "ui/HeroCard.kt",
+    "ui/FastingScreen.kt", "ui/QiblaScreen.kt", "/widget/",
+)
+raw = []
+for path, text in sources.items():
+    if not path.startswith("app/src/main/java/app/miqat/ui/"):
+        continue
+    if any(part in path for part in FIXED):
+        continue
+    for m in re.finditer(r"Color\(0x[0-9A-Fa-f]{6,8}\)", text):
+        line = text.count("\n", 0, m.start()) + 1
+        raw.append(f"{os.path.basename(path)}:{line}")
+note(not raw, "no raw colours in theme-adaptive screens", ", ".join(raw))
 
 # ---------------------------------------------------------------- verdict
 print("")

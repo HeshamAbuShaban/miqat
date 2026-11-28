@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,7 +41,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -188,39 +188,46 @@ fun CalendarScreen(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.weight(1f)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
-                ) {
-                    listOf(
-                        app.miqat.core.CalendarContext.HIJRI,
-                        app.miqat.core.CalendarContext.GREGORIAN,
-                    ).forEach { c ->
-                        val selected = c == axis
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(Radius.chip))
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.surfaceVariant
-                                    else MaterialTheme.colorScheme.surface,
-                                )
-                                .clickable {
-                                    axis = c
-                                    state.updateDisplay(d.copy(calendarContext = c.name))
-                                }
-                                .padding(Space.md),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                c.labelAr,
-                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = Plex),
-                                color = if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
+            // ONE control, not two chips: a bordered container holds both
+            // axes, and only the selected one is filled. (The comment used to
+            // claim this while the code drew two separate pills 4dp apart.)
+            Row(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(Radius.chip))
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                        RoundedCornerShape(Radius.chip),
+                    )
+                    .background(MaterialTheme.colorScheme.surface),
+            ) {
+                listOf(
+                    app.miqat.core.CalendarContext.HIJRI,
+                    app.miqat.core.CalendarContext.GREGORIAN,
+                ).forEach { c ->
+                    val selected = c == axis
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .background(
+                                if (selected) MaterialTheme.colorScheme.surfaceVariant
+                                else MaterialTheme.colorScheme.surface,
                             )
-                        }
+                            .clickable {
+                                axis = c
+                                state.updateDisplay(d.copy(calendarContext = c.name))
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            c.labelAr,
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = Plex),
+                            color = if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                 }
             }
@@ -233,6 +240,7 @@ fun CalendarScreen(
                     window.spineYear == todayHijri.hYear && window.spineMonth == todayHijri.hMonth
                 else -> window.spineYear == cityToday.first && window.spineMonth == cityToday.second
             }
+            Spacer(Modifier.width(Space.sm))
             Text(
                 "اليوم",
                 style = MaterialTheme.typography.labelMedium,
@@ -240,13 +248,13 @@ fun CalendarScreen(
                 else MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clip(RoundedCornerShape(Radius.chip))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
                     .clickable {
                         val anchor = state.cityDate(now)
                         year = anchor.first
                         month = anchor.second
                     }
-                    .padding(horizontal = Space.md, vertical = 6.dp),
+                    // 16 + 16dp of type + 16 = a 48dp target, text centred
+                    .padding(horizontal = Space.md, vertical = 16.dp),
             )
         }
         Spacer(Modifier.height(Space.sm))
@@ -407,32 +415,39 @@ fun CalendarScreen(
         }
         }
 
-        // the LEGEND — inside the month card, as in the reference
+        // the LEGEND — the SHAPES the grid really draws. The old legend sold a
+        // four-colour code the grid never had: every fast is ONE ink (only the
+        // cut changes) and every occasion is ONE ink. Teaching a colour code
+        // that is not on screen is worse than having no legend at all.
         Row(
             Modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = Space.sm),
             horizontalArrangement = Arrangement.spacedBy(Space.md),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            val sigils = if (isLightTheme()) listOf(
-                "ص · نفل" to Color(0xFF1F6A62),
-                "ص · سنة" to Color(0xFF14655C),
-                "ع · مناسبة" to Color(0xFF8A6410),
-                "ع · كبرى" to Color(0xFF96500A),
-            ) else listOf(
-                "ص · نفل" to Color(0xFF86C9BE),
-                "ص · سنة" to Color(0xFF5CC4B8),
-                "ع · مناسبة" to Color(0xFFEBD9A8),
-                "ع · كبرى" to Color(0xFFF0C875),
-            )
-            sigils.forEach { (label, c) ->
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(c))
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            LegendMark("صيام") {
+                Box(
+                    Modifier
+                        .width(16.dp)
+                        .height(6.dp)
+                        .border(1.dp, MaterialTheme.colorScheme.secondary, RoundedCornerShape(0.dp)),
+                )
+            }
+            LegendMark("مناسبة") {
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .graphicsLayer { rotationZ = 45f }
+                        .background(MaterialTheme.colorScheme.onTertiaryContainer),
+                )
+            }
+            LegendMark("اليوم") {
+                Box(
+                    Modifier
+                        .width(12.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Sky.sunMark),
+                )
             }
         }
         // «أقرب موعد ميقات» — one line, from the ONE proximity model; tapping
@@ -587,3 +602,20 @@ fun CalendarScreen(
  * month. The turn is a MARK, never a tint: a tint would turn the calendar
  * into a two-tone board (the design council, 2026-11-11).
  */
+
+/** One legend entry: the same mark the cell draws, then its name. */
+@Composable
+private fun LegendMark(label: String, mark: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(width = 18.dp, height = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) { mark() }
+        Spacer(Modifier.width(5.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}

@@ -205,4 +205,3 @@ internal fun DayCell(
     }
 }
 
-private val Color_Transparent = androidx.compose.ui.graphics.Color(0x00000000)

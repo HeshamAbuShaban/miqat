@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -155,10 +156,13 @@ fun MiqatScaffold(
                     if (onBack != null) {
                         Row(
                             Modifier
+                                .heightIn(min = 48.dp)
+                                .widthIn(min = 48.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable { onBack() }
+                                .clickable(onClickLabel = "رجوع") { onBack() }
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,

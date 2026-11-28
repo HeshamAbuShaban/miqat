@@ -46,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -202,7 +204,7 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                 }
             }
         },
-        containerColor = if (isLightTheme()) PaperBg else Color(0xFF04050A),
+        containerColor = if (isLightTheme()) PaperBg else NightBg,
     ) { padding ->
         Box(
             Modifier
@@ -430,16 +432,26 @@ fun HomeScreen(
                 )
             }
             Spacer(Modifier.width(Space.sm))
+            // the visible mark stays 30dp, the TARGET is 48dp (the platform
+            // minimum): a 30dp tap area was the smallest target in the app.
             Box(
                 Modifier
-                    .size(30.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                    .clickable { onOpenMore() },
-                contentAlignment = Alignment.Center,
+                    .clickable(onClickLabel = "المزيد") { onOpenMore() }
+                    .semantics { contentDescription = "المزيد" },
+                contentAlignment = Alignment.CenterEnd,
             ) {
-                BrandGlyph(kind = Glyph.GRID, active = false, size = 14.dp)
+                Box(
+                    Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BrandGlyph(kind = Glyph.GRID, active = false, size = 14.dp)
+                }
             }
         }
 
@@ -487,7 +499,28 @@ fun HomeScreen(
         // «الأقرب إليك» — three REAL cards, each opening its own screen
         val imsakMinute = minutesOf(times.fajr) - state.imsakLeadMinutes
         val saharMoment = timeline.firstOrNull { it.kind == app.miqat.core.Moments.SAHAR_START }
-        val sinceImsak = (nowMinutes - imsakMinute).coerceAtLeast(0)
+        // The fasting card must not claim a fast that has not started: at
+        // 02:00 it said «منذ الإمساك ٠ د» (a clamp) and counted to maghrib.
+        // Before imsak it counts TO imsak; inside the fast it counts elapsed;
+        // after iftar it points at tomorrow's imsak.
+        val maghribMinute = minutesOf(times.maghrib)
+        val tomorrowImsakMinute =
+            1440 + minutesOf(tomorrowHome.fajr) - state.imsakLeadMinutes
+        val fastingNow = nowMinutes >= imsakMinute && nowMinutes < maghribMinute
+        val fastLabel =
+            if (fastingNow) "صيام · منذ الإمساك" else "صيام · إلى الإمساك"
+        val fastValue = when {
+            fastingNow -> fmt.duration(nowMinutes - imsakMinute)
+            nowMinutes < imsakMinute -> fmt.duration(imsakMinute - nowMinutes)
+            else -> fmt.duration(tomorrowImsakMinute - nowMinutes)
+        }
+        val fastMeta = if (fastingNow) {
+            "متبقٍ " + fmt.duration(maghribMinute - nowMinutes)
+        } else {
+            "الإمساك " + fmt.hhmmShort(
+                if (nowMinutes < imsakMinute) imsakMinute else tomorrowImsakMinute % 1440,
+            )
+        }
         Text(
             "الأقرب إليك",
             style = MaterialTheme.typography.labelSmall.copy(fontFamily = Plex),
@@ -502,9 +535,9 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
             ShelfCard(
-                label = "صيام · منذ الإمساك",
-                value = fmt.duration(sinceImsak),
-                meta = "متبقٍ " + fmt.duration((minutesOf(times.maghrib) - nowMinutes).coerceAtLeast(0)),
+                label = fastLabel,
+                value = fastValue,
+                meta = fastMeta,
                 tint = MaterialTheme.colorScheme.secondary,
                 onClick = onOpenFasting,
             )

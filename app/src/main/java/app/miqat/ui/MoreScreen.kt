@@ -7,12 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -117,17 +118,27 @@ fun MoreScreen(
                 "أيّ ميقوتين كان — من أيّ نوع",
                 MoreTarget.INTERVAL,
             ),
+            // the settings are a destination, but they are ALSO a card: with
+            // eight cards the grid closes — no half-row hole, no orphan footer.
+            MoreTile(
+                "الإعدادات",
+                "المظهر والحساب والإشعارات",
+                MoreTarget.SETTINGS,
+            ),
         )
 
         tiles.chunked(2).forEach { pair ->
+            // equal heights: two cards in a row share the taller text block,
+            // so the grid never shows a ragged bottom edge.
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 pair.forEach { tile ->
                     Column(
                         Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .cardSurface(RoundedCornerShape(Radius.card))
                             .clickable { onOpen(tile.target) }
                             .padding(Space.md),
@@ -146,42 +157,8 @@ fun MoreScreen(
                         )
                     }
                 }
-                if (pair.size == 1) Box(Modifier.weight(1f))
             }
             Spacer(Modifier.height(Space.sm))
-        }
-
-        Spacer(Modifier.height(Space.sm))
-
-        // the settings — honestly labelled as a tree; styled like the other
-        // tiles so the whole screen reads as one rhythm.
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .cardSurface(RoundedCornerShape(Radius.card))
-                .clickable { onOpen(MoreTarget.SETTINGS) }
-                .padding(Space.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier
-                    .size(7.dp)
-                    .background(scheme.outlineVariant, CircleShape),
-            )
-            Spacer(Modifier.width(Space.md))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "الإعدادات",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = scheme.onSurface,
-                )
-                Text(
-                    "الموقع والحساب والإشعارات والمؤشرات والمظهر",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
         }
 
         Spacer(Modifier.height(Space.xxl))

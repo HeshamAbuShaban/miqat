@@ -77,9 +77,10 @@ Every UI change must leave these green (126 unit tests at last run):
 python3 -I tools/verify_engine.py        # donor-engine parity, 87.78% @ ±1m
 python3 -I tools/verify_tz.py            # timezone convention
 python3 -I tools/verify_contrast.py      # WCAG AA, dark AND paper schemes
-python3 -I tools/verify_regressions.py   # 8 gates: dead settings, seconds,
+python3 -I tools/verify_regressions.py   # 11 gates: dead settings, seconds,
                                          # palette, citations, monoliths,
-                                         # Hijri offset, light ink, widget theme
+                                         # Hijri offset, light ink, widget theme,
+                                         # touch targets, tiny type, stray colour
 bash tools/check_docs.sh                 # ladder + journal are current
 ```
 

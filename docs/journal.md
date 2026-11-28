@@ -1,3 +1,47 @@
+## 2026-11-28 — Audit pass: the broken More card, a lying legend, and the 48dp floor
+
+A harder second look at what `811ce1e` actually shipped, and at the screens it
+touched. Nine real defects, plus the guards that keep them from coming back.
+
+- **More was broken by the last commit.** The settings row carried
+  `.weight(1f)` inside a Column that never scrolls: the row swallowed every
+  remaining pixel and the settings card became a ~350dp empty slab. The weight
+  is gone; the footer is a card again.
+- **The calendar legend described a grid that does not exist.** It sold four
+  colour codes (نفل / سنة / مناسبة / كبرى) in eight hardcoded hex values, while
+  `DayCell` draws every fast in ONE ink (`secondary`; only the cut changes) and
+  every occasion in one ink (`onTertiaryContainer`). The legend now shows the
+  three marks the grid really draws — the fast bar, the occasion lozenge and
+  today's sun tick — in theme tokens, so it follows paper and ink.
+- **The app's smallest tap target was 30dp.** The home's «المزيد» mark (30dp),
+  the tasbih counter (38dp), the calendar arrows (44dp) and the back chip
+  (38dp tall) were under the 48dp platform floor. The visible marks stay small;
+  the targets are 48dp. The home mark also gained a semantics label — a Canvas
+  glyph announced nothing to a screen reader.
+- **The home's fasting card lied before dawn.** At 02:00 it read
+  «صيام · منذ الإمساك ٠ د» — a `coerceAtLeast(0)` clamp — while counting to
+  maghrib. It now counts TO imsak before imsak, elapsed inside the fast, and
+  points at tomorrow's imsak after iftar.
+- **More closes its grid.** Seven tiles left a half-row hole and the settings
+  footer floated alone; the settings card is the eighth tile now, and two cards
+  in a row share the taller one's height (no ragged bottom edge).
+- **The calendar spine is one control.** The comment claimed a shared container
+  while the code drew two pills 4dp apart, and «اليوم» was filled like a third
+  selected segment. Now: one bordered container, only the active axis filled,
+  and «اليوم» is a plain action.
+- **9sp «قادم»** in Acts was the smallest type in the app; it is 10sp now.
+- The scaffold carried its own near-black (`0xFF04050A`) beside `NightBg`, and
+  `CalendarCells` carried a dead `Color_Transparent`; both are gone.
+- Settings dividers were inset `Space.lg + 12.dp` (28dp) — they started inside
+  the label column. They align with the text at `Space.lg` now.
+
+**Three new gates** in `tools/verify_regressions.py`, each proven by injecting
+a violation: 9. no clickable smaller than 48dp; 10. no `fontSize` below 10sp;
+11. no raw `Color(0x…)` in a theme-adaptive screen (the fixed moments — hero
+sky, fast bar, compass — keep their own ink).
+
+126/126 tests, contrast 0 failing, all 11 gates green, docs check green.
+
 ## 2026-11-24 — Approved pass: calendar segmented spine, More subtitle, settings rows
 
 Founder: "Calendar looks like 3 separate tabs; More looks like a wall of cards;

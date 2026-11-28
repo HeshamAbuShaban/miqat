@@ -92,10 +92,10 @@ fun TasbihScreen(onBack: () -> Unit) {
                     ) {
                         Box(
                             Modifier
-                                .size(38.dp)
+                                .size(48.dp) // 48dp: the counter is the tap target
                                 .clip(CircleShape)
                                 .background(scheme.primaryContainer)
-                                .clickable { count++ },
+                                .clickable(onClickLabel = "تسبيح") { count++ },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(

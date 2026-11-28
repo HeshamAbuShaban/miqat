@@ -87,7 +87,7 @@ internal fun ActRow(item: ActsCatalog.Live, fmt: Fmt, onClick: () -> Unit) {
                     Spacer(Modifier.width(Space.xs))
                     Text(
                         "قادم",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = scheme.primary,
                         modifier = Modifier
                             .clip(RoundedCornerShape(4.dp))
