@@ -20,13 +20,16 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.miqat.core.LightPhase
@@ -100,103 +103,95 @@ fun Modifier.neuSurface(
     return drawWithCache {
         val w = size.width
         val h = size.height
+        if (w <= 0f || h <= 0f) return@drawWithCache onDrawBehind { }
         val r = radius.toPx().coerceAtMost(kotlin.math.min(w, h) / 2f)
-        val spread = if (reduced) 0f else depth.spread.toPx()
-        val near = spread * 0.55f
-        val dir = NeumorphMetrics.direction(phase.lx, phase.ly)
-        val extent = (w + h) / 2f + spread
-        val cx = w / 2f
-        val cy = h / 2f
-        val start = Offset(cx + dir.first * extent, cy + dir.second * extent)
-        val end = Offset(cx - dir.first * extent, cy - dir.second * extent)
-        val stops = NeumorphMetrics.stops
-
-        fun rim(dark: Color, light: Color) = Brush.linearGradient(
-            colorStops = stops.zip(
-                listOf(
-                    dark,
-                    dark.copy(alpha = dark.alpha * 0.45f),
-                    Color.Transparent,
-                    light.copy(alpha = light.alpha * 0.5f),
-                    light,
-                ),
-            ).toTypedArray(),
-            start = start,
-            end = end,
-        )
-
-        // A raised lip and a carved hole shade OPPOSITE inner walls: the
-        // hole's up-light wall faces away from the source. That is also what
-        // CSS `inset +lx +ly` does (the shifted shadow leaves the top-left
-        // strip uncovered) — the mockup's two primitives are not identical.
-        val farBrush = if (raised) rim(material.shadowSoft, material.highlightSoft)
-        else rim(material.highlightSoft, material.shadowSoft)
-        val nearBrush = if (raised) rim(material.shadow, material.highlight)
-        else rim(material.highlight, material.shadow)
         val plate = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(r))) }
-        val outerSize = androidx.compose.ui.geometry.Size(w + spread * 2, h + spread * 2)
-        val nearSize = androidx.compose.ui.geometry.Size(w + near * 2, h + near * 2)
+        val surface = material.surface
+        // RAW physical dp→px light offset (mockup lx=4,ly=3); never RTL-mirrored.
+        val lx = if (reduced) 0f else phase.lx.dp.toPx()
+        val ly = if (reduced) 0f else phase.ly.dp.toPx()
+        val spread = if (reduced) 0f else kotlin.math.min(SPREAD_DP.dp.toPx(), depth.spread.toPx() * 1.6f + 4f)
+        val shadowColor = material.shadow
+        val hlColor = material.highlight
+        // `1-(1-a)^N == peak` → a = -ln(1-peak)/N for N identical layers.
+        val shadowA = (-kotlin.math.ln(1.0 - SHADOW_ALPHA.toDouble()) / LAYERS).toFloat()
+        val hlA = (-kotlin.math.ln(1.0 - HL_ALPHA.toDouble()) / LAYERS).toFloat()
+
+        fun shiftMag(sign: Float, l: Float, inflate: Float) =
+            kotlin.math.sign(l) * kotlin.math.min(kotlin.math.abs(l), inflate)
 
         onDrawBehind {
             if (reduced) {
                 // §8: no depth at all — one hard line, no rotation, no spring.
-                drawPath(
-                    path = plate,
-                    color = material.outline,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
-                )
-                drawRoundRect(
-                    topLeft = Offset.Zero,
-                    size = size,
-                    cornerRadius = CornerRadius(r),
-                    color = material.surface,
-                )
+                drawRoundRect(color = surface, topLeft = Offset.Zero, size = size, cornerRadius = CornerRadius(r))
+                drawPath(plate, material.outline, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                 return@onDrawBehind
             }
             if (raised) {
-                drawRoundRect(
-                    topLeft = Offset(-spread, -spread),
-                    size = outerSize,
-                    cornerRadius = CornerRadius(r + spread),
-                    brush = farBrush,
-                )
-                drawRoundRect(
-                    topLeft = Offset(-near, -near),
-                    size = nearSize,
-                    cornerRadius = CornerRadius(r + near),
-                    brush = nearBrush,
-                )
-                drawRoundRect(
-                    topLeft = Offset.Zero,
-                    size = size,
-                    cornerRadius = CornerRadius(r),
-                    color = material.surface,
-                )
+                // ---- RAISED: shadow OUTSIDE on +dir, highlight OUTSIDE on -dir, surface ON TOP.
+                // shift never exceeds inflate ⇒ d=0 at the edge always has shadow.
+                for (i in 0 until LAYERS) {
+                    val t = (i + 1f) / LAYERS
+                    val inflate = spread * t
+                    drawRoundRect(
+                        color = shadowColor.copy(alpha = shadowA),
+                        topLeft = Offset(-inflate + shiftMag(1f, lx, inflate), -inflate + shiftMag(1f, ly, inflate)),
+                        size = Size(w + inflate * 2f, h + inflate * 2f),
+                        cornerRadius = CornerRadius(r + inflate),
+                    )
+                }
+                for (i in 0 until LAYERS) {
+                    val t = (i + 1f) / LAYERS
+                    val inflate = spread * t
+                    drawRoundRect(
+                        color = hlColor.copy(alpha = hlA),
+                        topLeft = Offset(-inflate + shiftMag(-1f, lx, inflate), -inflate + shiftMag(-1f, ly, inflate)),
+                        size = Size(w + inflate * 2f, h + inflate * 2f),
+                        cornerRadius = CornerRadius(r + inflate),
+                    )
+                }
+                drawPath(plate, surface)
             } else {
-                drawRoundRect(
-                    topLeft = Offset.Zero,
-                    size = size,
-                    cornerRadius = CornerRadius(r),
-                    color = material.surface,
-                )
+                // ---- RECESSED: surface UNDER, shadow INSIDE on -dir, highlight INSIDE on +dir, clipPath.
+                drawRoundRect(color = surface, topLeft = Offset.Zero, size = size, cornerRadius = CornerRadius(r))
                 clipPath(plate) {
-                    drawRoundRect(
-                        topLeft = Offset(-spread, -spread),
-                        size = outerSize,
-                        cornerRadius = CornerRadius(r + spread),
-                        brush = farBrush,
-                    )
-                    drawRoundRect(
-                        topLeft = Offset(-near, -near),
-                        size = nearSize,
-                        cornerRadius = CornerRadius(r + near),
-                        brush = nearBrush,
-                    )
+                    val inner = spread * 1.5f
+                    for (i in 0 until LAYERS) {
+                        val t = (i + 1f) / LAYERS
+                        val inflate = inner * t
+                        drawRoundRect(
+                            color = shadowColor.copy(alpha = shadowA),
+                            topLeft = Offset(-inflate + shiftMag(-1f, lx, inflate), -inflate + shiftMag(-1f, ly, inflate)),
+                            size = Size(w + inflate * 2f, h + inflate * 2f),
+                            cornerRadius = CornerRadius(r + inflate),
+                        )
+                    }
+                    for (i in 0 until LAYERS) {
+                        val t = (i + 1f) / LAYERS
+                        val inflate = inner * t
+                        drawRoundRect(
+                            color = hlColor.copy(alpha = hlA),
+                            topLeft = Offset(-inflate + shiftMag(1f, lx, inflate), -inflate + shiftMag(1f, ly, inflate)),
+                            size = Size(w + inflate * 2f, h + inflate * 2f),
+                            cornerRadius = CornerRadius(r + inflate),
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+private const val LAYERS = 10
+
+/** Inset shadow peak (mockup --sh / CSS inset … 12px var(--sh-strong)≈.55). */
+private const val SHADOW_ALPHA = 0.55f
+/** Highlight peak (mockup --hl = rgba(255,250,235,.055)). */
+private const val HL_ALPHA = 0.14f
+/** Rim spread (dp); mockup inset 12px. */
+private const val SPREAD_DP = 14f
+/** Light-direction lean applied to inflated shadows. */
+private const val SHIFT = 0.3f
 
 /**
  * One tap vocabulary for the whole new UI: spring depress (2dp, 0.97),
@@ -246,4 +241,44 @@ fun Modifier.neuClickable(
             onClickLabel = label,
             onClick = onClick,
         )
+}
+
+/**
+ * A single raised object. `size` >= half makes a disc (44dp disc: size=44dp).
+ * Material and light phase come from the CompositionLocals, same as
+ * `Modifier.neuSurface`. Used by the verification probe; not a screen.
+ */
+@Composable
+fun NeuRaised(
+    size: Dp,
+    radius: Dp = size / 2,
+    depth: NeuDepth = NeuDepth.NORMAL,
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
+) {
+    androidx.compose.foundation.layout.Box(
+        modifier = modifier
+            .size(size)
+            .neuSurface(radius = radius, raised = true, depth = depth),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+        content = content,
+    )
+}
+
+/** A single recessed object (carved into the surface). Companion to [NeuRaised]. */
+@Composable
+fun NeuRecessed(
+    size: Dp,
+    radius: Dp = size / 2,
+    depth: NeuDepth = NeuDepth.NORMAL,
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
+) {
+    androidx.compose.foundation.layout.Box(
+        modifier = modifier
+            .size(size)
+            .neuSurface(radius = radius, raised = false, depth = depth),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+        content = content,
+    )
 }

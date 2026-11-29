@@ -44,7 +44,7 @@
 237 app/src/main/java/app/miqat/core/DstInfo.kt
 24 app/src/test/java/app/miqat/core/NumFmtTickTest.kt
 243 app/src/main/java/app/miqat/ui/SettingsAdhan.kt
-249 app/src/main/java/app/miqat/ui/Neumorph.kt
+300 app/src/main/java/app/miqat/ui/Neumorph.kt
 251 app/src/main/java/app/miqat/ui/Theme.kt
 26 app/src/main/java/app/miqat/core/Dates.kt
 26 app/src/test/java/app/miqat/core/DatesTest.kt
