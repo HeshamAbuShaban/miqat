@@ -196,6 +196,12 @@ private fun heroNumber(color: androidx.compose.ui.graphics.Color) =
         lineHeight = 64.sp,
         fontFeatureSettings = TabularFigures,
         color = color,
+        // engraved: 0.7dp black offset, blur 0; physical (not RTL-mirrored)
+        shadow = androidx.compose.ui.graphics.Shadow(
+            color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.7f),
+            offset = androidx.compose.ui.geometry.Offset(0.7f, 0.7f),
+            blurRadius = 0f,
+        ),
     )
 
 private fun isolate(s: String) = "\u2066$s\u2069"

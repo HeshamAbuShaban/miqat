@@ -32,7 +32,7 @@ DARK = {
     "tertiaryContainer": "#2B2C28",
     "onTertiaryContainer": "#E8C97A",
     "text": "#DAD8CE",
-    "dim": "#9C9C90",           # the mockup's --dim #8A8A80 failed at 4.04
+    "dim": "#9C9C90",           # gate 5.07; mockup #85857C fails dark AA
     "dimSoft": "#7A7A70",       # marks only, never body text
     "error": "#FF8566",
     "onError": "#2B2C28",

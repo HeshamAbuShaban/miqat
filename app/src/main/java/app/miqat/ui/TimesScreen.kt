@@ -88,6 +88,13 @@ fun TimesScreen(
                 (labels[i] to labels[i + 1])
         }
 
+        androidx.compose.foundation.layout.Box(
+            Modifier
+                .fillMaxWidth()
+                .neuSurface(Radius.card, raised = true, depth = NeuDepth.NORMAL)
+                .padding(16.dp),
+        ) {
+          Column(Modifier.fillMaxWidth()) {
         PRAYER_NAMES.forEachIndexed { i, name ->
             // after the Isha the countdown BELONGS to tomorrow's Fajr — the
             // night must not go silent, and the row says «غداً»
@@ -128,6 +135,8 @@ fun TimesScreen(
             }
             Divider()
         }
+          } // prayer-list Column
+        } // raised container
 
         // ONE entry to the acts that already own these windows; the day's
         // times are the whole first screen (the founder's nearest-first)

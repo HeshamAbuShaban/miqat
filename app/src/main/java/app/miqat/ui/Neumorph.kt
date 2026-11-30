@@ -185,11 +185,11 @@ fun Modifier.neuSurface(
 private const val LAYERS = 10
 
 /** Inset shadow peak (mockup --sh / CSS inset … 12px var(--sh-strong)≈.55). */
-private const val SHADOW_ALPHA = 0.55f
+private const val SHADOW_ALPHA = 0.85f
 /** Highlight peak (mockup --hl = rgba(255,250,235,.055)). */
-private const val HL_ALPHA = 0.14f
+private const val HL_ALPHA = 0.18f
 /** Rim spread (dp); mockup inset 12px. */
-private const val SPREAD_DP = 14f
+private const val SPREAD_DP = 20f
 /** Light-direction lean applied to inflated shadows. */
 private const val SHIFT = 0.3f
 

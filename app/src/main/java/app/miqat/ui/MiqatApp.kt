@@ -183,19 +183,12 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Box(
-                                Modifier
-                                    .size(36.dp)
-                                    .neuSurface(Radius.card, raised = !selected, depth = NeuDepth.SHALLOW),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                BrandGlyph(kind = dest.glyph, active = selected, size = 20.dp)
-                            }
+                            // FINAL: active = Neo.brass icon ONLY; no chip, no background, no dot
+                            BrandGlyph(kind = dest.glyph, active = selected, size = 20.dp)
                             Text(
                                 dest.label,
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                color = if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (selected) Neo.brass else Neo.dim,
                             )
                         }
                     }

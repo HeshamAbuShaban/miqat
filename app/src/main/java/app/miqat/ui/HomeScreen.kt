@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -184,32 +186,56 @@ fun HomeScreen(
                 if (nowMinutes < imsakMinute) imsakMinute else tomorrowImsak % 1440,
             )
         }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .neuSurface(Radius.card, raised = true, depth = NeuDepth.DEEP)
-                .neuClickable(label = "التفاصيل في الصيام", onClick = onOpenFasting)
-                .padding(Space.lg),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(fastLabel, style = MaterialTheme.typography.labelMedium.copy(fontFamily = Plex), color = dim)
-                    Spacer(Modifier.height(Space.xs))
-                    Text(
-                        fastValue,
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontFamily = Kufi, fontFeatureSettings = TabularFigures,
-                        ),
-                        color = teal,
+        // FASTING CHANNEL — carved groove, teal liquid inside, NOT a raised card.
+        // (mirrors the mockup; no `Neo.teal.copy(alpha=.4f)`, no `←`, no DEEP card)
+        val total = (maghribMinute - imsakMinute).coerceAtLeast(1)
+        val elapsedFrac = ((nowMinutes - imsakMinute).toFloat() / total).coerceIn(0f, 1f)
+        Column(Modifier.fillMaxWidth()) {
+            Text(fastLabel, style = MaterialTheme.typography.labelMedium.copy(fontFamily = Plex), color = dim)
+            Spacer(Modifier.height(Space.xs))
+            Text(fastValue + (if (fastingNow) " · متبقٍ" else ""),
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = Plex), color = dim)
+            Spacer(Modifier.height(Space.sm))
+            // recessed track; teal fill inside the groove; 1dp brass tick at "now";
+            // ember circle at the Iftar (maghrib) edge. RTL → "now" from right.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(18.dp)
+                    .neuSurface(Radius.row, raised = false, depth = NeuDepth.SHALLOW)
+                    .neuClickable(label = "التفاصيل في الصيام", onClick = onOpenFasting),
+            ) {
+                val paper = isLightTheme()
+                val tealC = if (paper) Neo.paperTeal else Neo.teal
+                val emberC = if (paper) Neo.paperEmber else Neo.ember
+                // teal liquid filling the groove (right = imsak; fill toward left = elapsed)
+                Box(
+                    Modifier
+                        .fillMaxWidth(elapsedFrac)
+                        .height(18.dp)
+                        .align(androidx.compose.ui.Alignment.CenterEnd)
+                        .background(tealC, androidx.compose.foundation.shape.RoundedCornerShape(Radius.row)),
+                )
+                // 1px Neo.brass vertical tick at the "now" edge
+                if (fastingNow) {
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .width(1.dp)
+                            .align(androidx.compose.ui.Alignment.CenterEnd)
+                            .background(Neo.brass),
                     )
-                    Text(fastMeta, style = MaterialTheme.typography.labelSmall.copy(fontFamily = Plex), color = dim)
                 }
-                Text(
-                    "←",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = faint,
+                // ember circle at the Iftar edge
+                Box(
+                    Modifier
+                        .size(7.dp)
+                        .align(androidx.compose.ui.Alignment.CenterStart)
+                        .background(emberC, androidx.compose.foundation.shape.CircleShape),
                 )
             }
+            Spacer(Modifier.height(Space.xs))
+            Text(fastMeta, style = MaterialTheme.typography.labelSmall.copy(fontFamily = Plex), color = dim)
         }
         Spacer(Modifier.height(Space.md))
 

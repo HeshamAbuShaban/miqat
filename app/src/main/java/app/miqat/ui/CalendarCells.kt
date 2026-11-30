@@ -83,7 +83,10 @@ internal fun DayCell(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Radius.row))
-            .background(if (cell.isToday) scheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+            .then(
+                if (cell.isToday) Modifier.neuSurface(Radius.row, raised = false, depth = NeuDepth.NORMAL)
+                else Modifier,
+            )
             .graphicsLayer { alpha = cellAlpha }
             .clickable { onClick() }
             .padding(vertical = 5.dp),
@@ -98,20 +101,12 @@ internal fun DayCell(
                     .background(scheme.primary),
             )
         }
-        if (cell.isToday) {
-            Box(
-                Modifier
-                    .width(12.dp)
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(app.miqat.ui.Sky.sunMark),
-            )
-        }
+        // no gold pill; today is a carved well + brass number (neuSurface above)
         if (showPrimary) {
             Text(
                 text = if (primaryHijri) fmt.n(cell.hijriDay) else fmt.n(cell.gregorianDay),
                 style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = TabularFigures),
-                color = if (cell.isToday) scheme.onPrimaryContainer else scheme.onSurface,
+                color = if (cell.isToday) app.miqat.ui.Neo.brass else scheme.onSurface,
             )
         }
         if (showSecondary) {
