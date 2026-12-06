@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -64,17 +65,26 @@ internal fun MonthLedger(
     days: List<Triple<Int, Int, Int>>,
     prayer: Int,
     title: String,
-    onOpenDay: (Int) -> Unit,
+    primaryHijri: Boolean,
+    onOpenDay: (Int, Int, Int) -> Unit,
     onShare: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
-    val rows = remember(days, prayer, state.city.calcMethod, state.display.methodOverride, state.adjusts) {
+    // each row keeps its OWN full date: in Hijri mode the window can span two
+    // Gregorian months, so a bare day-of-month would mis-number and open wrong
+    val rows = remember(days, prayer, primaryHijri, state.city.calcMethod, state.display.methodOverride, state.adjusts) {
+        var prev: Int? = null
         days.map { (y, m, d) ->
             val t = state.times(y, m, d).list[prayer]
-            d to (((t % 24.0) + 24.0) % 24.0 * 60).toInt()
+            val minute = (((t % 24.0) + 24.0) % 24.0 * 60).toInt()
+            val label = if (primaryHijri) {
+                Hijri.at(y, m, d, state.display.hijriOffsetDays).hDay
+            } else d
+            val delta = prev?.let { minute - it }
+            prev = minute
+            Triple(y, m, d) to Triple(label, minute, delta)
         }
     }
-    var prev by remember { mutableStateOf<Int?>(null) }
     Column(
         Modifier
             .fillMaxWidth()
@@ -94,14 +104,31 @@ internal fun MonthLedger(
             onShare,
         )
         Divider(Modifier.padding(horizontal = Space.lg))
-        rows.forEach { (day, minute) ->
-            val delta = prev?.let { minute - it }
-            prev = minute
+        // the month at a glance, above the long list
+        val clockList = rows.map { it.second.second }
+        val biggest = rows.map { it.first to it.second }
+            .filter { it.second.third != null }
+            .maxByOrNull { kotlin.math.abs(it.second.third!!) }
+        Text(
+            "أقصر " + fmt.hhmm(clockList.min()) + " · أطول " + fmt.hhmm(clockList.max()) +
+                (biggest?.let {
+                    " · أكبر فرق " + fmt.signed(it.second.third!!) + " د (" +
+                        fmt.n(it.first.third) + ")"
+                } ?: ""),
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = Plex),
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = Space.sm),
+        )
+        rows.forEach { (date, cell) ->
+            val (day, minute, delta) = cell
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clickable { onOpenDay(day) }
-                    .padding(vertical = Space.sm),
+                    .heightIn(min = 48.dp)
+                    .neuClickable(label = "يوم ${fmt.n(day)}") {
+                        onOpenDay(date.first, date.second, date.third)
+                    }
+                    .padding(vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -115,6 +142,12 @@ internal fun MonthLedger(
                         fmt.hhmm(minute),
                         style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = TabularFigures),
                         color = scheme.onSurface,
+                    )
+                    Text(
+                        Hijri.weekdayAr(Hijri.at(date.first, date.second, date.third, state.display.hijriOffsetDays).weekday),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = Space.sm),
                     )
                 }
                 Text(

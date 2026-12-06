@@ -129,10 +129,8 @@ fun ActsScreen(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(Radius.panel))
-                .background(scheme.surface)
-                .border(1.dp, scheme.outline, RoundedCornerShape(Radius.panel))
-                .clickable { panelAct?.let { onOpenAct(it.act.id) } },
+                .neuSurface(Radius.panel, raised = false, depth = NeuDepth.NORMAL)
+                .neuClickable(label = "الطاعة الآن") { panelAct?.let { onOpenAct(it.act.id) } },
         ) {
             Box(Modifier.width(4.dp).fillMaxHeight().background(scheme.secondary))
             Column(Modifier.weight(1f).padding(16.dp)) {

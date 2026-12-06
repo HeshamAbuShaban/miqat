@@ -1,3 +1,52 @@
+## 2026-12-06 — v4 session 2: the rim engine, and the screens the founder reviewed
+
+The founder rejected session 1 as too flat, then drove several rounds of review.
+Everything here is Home + shared chrome + the screens named in ROADMAP S16.
+Nothing was pushed. The model cannot view images in this environment; the
+founder is the verifier, and council subagents read code + the mockup.
+
+- **The rim engine is the leap.** Old model: filled inflated rounded rects whose
+  alphas COMPOUND (a staircase, both rims summing on the same pixels, spread
+  independent of element size). New model: **disjoint annuli** (the band between
+  inflation i−1 and i), per-ring alpha from a **smoothstep** profile
+  `1−3t²+2t³` (flat at both ends: no hard inner line, no glow tail), **unit**
+  light direction, the offset `0.3×spread` applied **once**, spread ranked by
+  `NeuDepth` and capped by `min(w,h)/4` (2dp on marks under 24dp), peaks
+  0.55/0.12 charcoal and 0.16/0.45 paper, no extra lift/underlay layers. It is
+  rasterized once into a cached `ImageBitmap`. The founder: «nailed the
+  shadowing».
+- **Hero**: phase anchored to the CURRENT prayer's iqama (it used to flip to the
+  next prayer's iqama after an hour); after the iqama the state lasts the whole
+  gap with two elapsed clocks; type 11/16/58/12; urgency ink in every phase;
+  `Locale.ROOT`; progress always present.
+- **Sun track**: one row of six equal slots, each tappable to that prayer;
+  ticks/labels on the disc's 22dp inset; sun/moon swap at **maghrib** (the moon
+  was invisible because the model called it day until Isha); on paper the moon
+  is brass + rim (pale-on-paper was white on white).
+- **Times**: per-row carved rows, state inks, iqama lines, prayer-only bridges,
+  paper-safe urgency, merged semantics.
+- **Calendar**: the month grid is ONE carved board; axis and lens are carved
+  segmented controls; the legend teaches the chosen lens; saveable nav state;
+  «اليوم» anchors the Hijri month; the ledger carries each row's real date and
+  a month summary; today is SHALLOW + 18sp Kufi (AA on paper); the in-cell turn
+  placard (which could not fit) is gone.
+- **Qibla**: accuracy state + «حرّك الهاتف على شكل ٨», never claims alignment
+  without a compass, display-rotation remap, upright cardinal words, Kaaba mark,
+  one qibla source (`core/Qibla`), carved info card.
+- **Settings**: five groups (all rows kept), back returns to the tree, 48dp
+  steppers. **Acts**: ribbon + now/next panel carved. **More**: tiles
+  neumorphic. **Tasbih / DayCard**: carved. **Verify**: delegated to a `subq`
+  subagent (one file) and re-checked here: builds, gates pass, Arabic-Indic
+  input, verdict table, undoable adoption.
+- **Council scores** (code-level, strict): Home **8.4** (from 6), Times **8.2**
+  (from 6), Calendar **8.2** (from 5). 8.5+ is the next target; the ranked
+  remaining items live in ROADMAP S16.
+- **Workflow recorded** in ROADMAP S16: founder is the visual verifier; gates;
+  screenshots via `uiautomator` into `~/miqat-shots`; critics via
+  `tools.opencode.models`; and the fixed principles (one surface, no container
+  fills, no decorative gradients, no claim about the person's fasting).
+
+---
 ## 2026-11-28 — v4 rebrand, session 1: Home + the shared chrome
 
 The founder supplied `docs/mockups/neumorphism.html` (primary) and

@@ -91,9 +91,7 @@ internal fun DayRibbon(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(scheme.surface)
-            .border(1.dp, scheme.outline, RoundedCornerShape(16.dp))
+            .neuSurface(16.dp, raised = false, depth = NeuDepth.SHALLOW)
             .padding(horizontal = Space.lg, vertical = 14.dp),
     ) {
         Row(

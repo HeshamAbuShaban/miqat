@@ -86,9 +86,11 @@ fun CalendarScreen(
     }
     val now = minuteBucket * 60_000L
     val (cy, cm, _) = state.cityDate(now)
-    var year by remember { mutableIntStateOf(cy) }
-    var month by remember { mutableIntStateOf(cm) }
-    var stripPrayer by remember { mutableIntStateOf(state.display.calendarPrayer) }
+    var year by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(cy) }
+    var month by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(cm) }
+    var stripPrayer by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableIntStateOf(state.display.calendarPrayer)
+    }
     var ledgerOpen by remember { mutableStateOf(false) }
     var yearOpen by remember { mutableStateOf(false) }
     var driftOpen by remember { mutableStateOf(false) }
@@ -97,7 +99,7 @@ fun CalendarScreen(
     // WHAT THE CALENDAR IS ORGANIZED AROUND — the founder's "the method
     // highlights a context": the Hijri month, the Gregorian month, or the
     // worship the month holds.
-    var axis by remember {
+    var axis by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf(
             when (runCatching { app.miqat.core.CalendarContext.valueOf(d.calendarContext) }.getOrNull()) {
                 app.miqat.core.CalendarContext.GREGORIAN -> app.miqat.core.CalendarContext.GREGORIAN
@@ -107,7 +109,7 @@ fun CalendarScreen(
     }
     // A LENS, not a peer tab: the founder called the three-way split stupid.
     // The Hijri/Gregorian spine stays; this only dims what is not being sought.
-    var lens by remember { mutableStateOf("الكل") }
+    var lens by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("الكل") }
     val lenses = listOf("الكل", "صيام", "مناسبات")
     val cityToday = state.cityDate(now)
     // the swipe: the month follows the finger and turns at the end (in RTL,
@@ -171,7 +173,7 @@ fun CalendarScreen(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Space.lg),
+            .padding(horizontal = Space.md),
     ) {
         Text(
             "التقويم",
@@ -194,13 +196,8 @@ fun CalendarScreen(
             Row(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(Radius.chip))
-                    .border(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant,
-                        RoundedCornerShape(Radius.chip),
-                    )
-                    .background(MaterialTheme.colorScheme.surface),
+                    .neuSurface(Radius.chip, raised = false, depth = NeuDepth.SHALLOW)
+                    .padding(3.dp),
             ) {
                 listOf(
                     app.miqat.core.CalendarContext.HIJRI,
@@ -211,11 +208,12 @@ fun CalendarScreen(
                         Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
-                            .background(
-                                if (selected) MaterialTheme.colorScheme.surfaceVariant
-                                else MaterialTheme.colorScheme.surface,
+                            .then(
+                                if (selected) Modifier.neuSurface(
+                                    Radius.chip, raised = true, depth = NeuDepth.SHALLOW,
+                                ) else Modifier,
                             )
-                            .clickable {
+                            .neuClickable(label = "التقويم ${c.labelAr}") {
                                 axis = c
                                 state.updateDisplay(d.copy(calendarContext = c.name))
                             },
@@ -248,20 +246,29 @@ fun CalendarScreen(
                 else MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clip(RoundedCornerShape(Radius.chip))
-                    .clickable {
-                        val anchor = state.cityDate(now)
-                        year = anchor.first
-                        month = anchor.second
+                    .neuClickable(label = "العودة إلى اليوم") {
+                        if (axis == app.miqat.core.CalendarContext.HIJRI) {
+                            val a = app.miqat.core.CalendarWindows.anchorForHijriMonth(
+                                todayHijri.hYear, todayHijri.hMonth, d.hijriOffsetDays,
+                            )
+                            year = a.first
+                            month = a.second
+                        } else {
+                            val anchor = state.cityDate(now)
+                            year = anchor.first
+                            month = anchor.second
+                        }
                     }
                     // 16 + 16dp of type + 16 = a 48dp target, text centred
                     .padding(horizontal = Space.md, vertical = 16.dp),
             )
         }
         Spacer(Modifier.height(Space.sm))
-        // THE LENS — acts are a way of looking at the same ledger
+        // THE LENS — a carved segmented control, same idiom as the axis:
+        // acts are a way of looking at the same ledger, and the chosen lens
+        // decides which key the legend below teaches.
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Space.xs),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
             Text(
@@ -269,22 +276,35 @@ fun CalendarScreen(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            lenses.forEach { l ->
-                val active = l == lens
-                Text(
-                    l,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (active) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(Radius.chip))
-                        .background(
-                            if (active) MaterialTheme.colorScheme.surfaceVariant
-                            else androidx.compose.ui.graphics.Color.Transparent,
+            Spacer(Modifier.width(Space.sm))
+            Row(
+                Modifier
+                    .weight(1f)
+                    .neuSurface(Radius.chip, raised = false, depth = NeuDepth.SHALLOW)
+                    .padding(3.dp),
+            ) {
+                lenses.forEach { l ->
+                    val active = l == lens
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .then(
+                                if (active) Modifier.neuSurface(
+                                    Radius.chip, raised = true, depth = NeuDepth.SHALLOW,
+                                ) else Modifier,
+                            )
+                            .neuClickable(label = "العدسة $l") { lens = l },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            l,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (active) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        .clickable { lens = l }
-                        .padding(horizontal = Space.sm, vertical = 3.dp),
-                )
+                    }
+                }
             }
         }
         Spacer(Modifier.height(Space.sm))
@@ -296,8 +316,16 @@ fun CalendarScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // in RTL the RIGHT button is «previous» — the arrows were swapped
-            IconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "الشهر السابق") {
-                stepMonth(-1)
+            Box(
+                Modifier.size(48.dp)
+                    .neuSurface(24.dp, raised = false, depth = NeuDepth.SHALLOW)
+                    .neuClickable(label = "الشهر السابق") { stepMonth(-1) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowLeft, null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
@@ -314,15 +342,32 @@ fun CalendarScreen(
                 Text(
                     app.miqat.core.IslamicDays.HIJRI_APPROX,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "الشهر التالي") {
-                stepMonth(1)
+            Box(
+                Modifier.size(48.dp)
+                    .neuSurface(24.dp, raised = false, depth = NeuDepth.SHALLOW)
+                    .neuClickable(label = "الشهر التالي") { stepMonth(1) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 
         Spacer(Modifier.height(Space.sm))
+        // THE MONTH BOARD: the grid is carved into the page as one object,
+        // so the calendar is not a flat sheet of numbers with a screen behind.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .neuSurface(Radius.panel, raised = false, depth = NeuDepth.SHALLOW)
+                .clip(RoundedCornerShape(Radius.panel))
+                .padding(Space.sm),
+        ) {
         Row(Modifier.fillMaxWidth()) {
             ARABIC_WEEKDAYS.forEach { day ->
                 Text(
@@ -385,7 +430,8 @@ fun CalendarScreen(
                     alpha = 1f - (kotlin.math.abs(swipe) / (size.width * 0.45f)).coerceAtMost(0.45f)
                 },
         ) {
-        all.chunked(7).forEach { week ->
+        val weeks = all.chunked(7)
+        weeks.forEachIndexed { wi, week ->
             Row(Modifier.fillMaxWidth()) {
                 week.forEach { cell ->
                     Box(Modifier.weight(1f)) {
@@ -412,42 +458,109 @@ fun CalendarScreen(
                 }
                 repeat(7 - week.size) { Box(Modifier.weight(1f)) }
             }
+            // a week is a ledger line, not a card: one engraved separator
+            if (wi != weeks.lastIndex) {
+                androidx.compose.material3.HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                )
+            }
         }
         }
+        } // month board
 
-        // the LEGEND — the SHAPES the grid really draws. The old legend sold a
-        // four-colour code the grid never had: every fast is ONE ink (only the
-        // cut changes) and every occasion is ONE ink. Teaching a colour code
-        // that is not on screen is worse than having no legend at all.
-        Row(
+        // the LEGEND is the KEY for the chosen lens: it teaches exactly the
+        // marks that lens puts on the grid (the old legend taught a colour
+        // code the grid never had).
+        if (d.calendarShowEvents) Row(
             Modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = Space.sm),
             horizontalArrangement = Arrangement.spacedBy(Space.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LegendMark("صيام") {
-                Box(
-                    Modifier
-                        .width(16.dp)
-                        .height(6.dp)
-                        .border(1.dp, MaterialTheme.colorScheme.secondary, RoundedCornerShape(0.dp)),
-                )
-            }
-            LegendMark("مناسبة") {
-                Box(
-                    Modifier
-                        .size(8.dp)
-                        .graphicsLayer { rotationZ = 45f }
-                        .background(MaterialTheme.colorScheme.onTertiaryContainer),
-                )
-            }
-            LegendMark("اليوم") {
-                Box(
-                    Modifier
-                        .width(12.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Sky.sunMark),
-                )
+            when (lens) {
+                "صيام" -> {
+                    LegendMark("نفل") {
+                        Box(
+                            Modifier.width(10.dp).height(5.dp)
+                                .border(1.dp, MaterialTheme.colorScheme.secondary, RoundedCornerShape(0.dp)),
+                        )
+                    }
+                    LegendMark("سنّة") {
+                        Box(
+                            Modifier.width(14.dp).height(6.dp)
+                                .clip(RoundedCornerShape(1.dp))
+                                .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f))
+                                .border(1.dp, MaterialTheme.colorScheme.secondary, RoundedCornerShape(1.dp)),
+                        )
+                    }
+                    LegendMark("عرفة") {
+                        Box(
+                            Modifier.width(16.dp).height(6.dp)
+                                .border(2.dp, MaterialTheme.colorScheme.secondary, RoundedCornerShape(1.dp)),
+                        )
+                    }
+                    LegendMark("رمضان") {
+                        Box(
+                            Modifier.width(20.dp).height(6.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(MaterialTheme.colorScheme.secondary),
+                        )
+                    }
+                }
+
+                "مناسبات" -> {
+                    LegendMark("عرفة") {
+                        Box(
+                            Modifier.size(8.dp)
+                                .graphicsLayer { rotationZ = 45f }
+                                .background(MaterialTheme.colorScheme.onTertiaryContainer),
+                        )
+                    }
+                    LegendMark("عيد") {
+                        Box(
+                            Modifier.width(6.dp).height(10.dp)
+                                .clip(RoundedCornerShape(3.dp, 3.dp, 0.dp, 0.dp))
+                                .background(MaterialTheme.colorScheme.onTertiaryContainer),
+                        )
+                    }
+                    LegendMark("حج") {
+                        Box(
+                            Modifier.width(6.dp).height(10.dp)
+                                .clip(RoundedCornerShape(3.dp, 3.dp, 0.dp, 0.dp))
+                                .border(
+                                    1.dp, MaterialTheme.colorScheme.onTertiaryContainer,
+                                    RoundedCornerShape(3.dp, 3.dp, 0.dp, 0.dp),
+                                ),
+                        )
+                    }
+                }
+
+                else -> {
+                    LegendMark("صيام") {
+                        Box(
+                            Modifier.width(12.dp).height(6.dp)
+                                .border(1.dp, MaterialTheme.colorScheme.secondary, RoundedCornerShape(0.dp)),
+                        )
+                    }
+                    LegendMark("مناسبة") {
+                        Box(
+                            Modifier.size(8.dp)
+                                .graphicsLayer { rotationZ = 45f }
+                                .background(MaterialTheme.colorScheme.onTertiaryContainer),
+                        )
+                    }
+                    LegendMark("اليوم") {
+                        Box(
+                            Modifier.size(14.dp).neuSurface(4.dp, raised = false, depth = NeuDepth.SHALLOW),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "١",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
             }
         }
         // «أقرب موعد ميقات» — one line, from the ONE proximity model; tapping
@@ -471,11 +584,11 @@ fun CalendarScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .clickable {
+                    .neuSurface(14.dp, raised = false, depth = NeuDepth.SHALLOW)
+                    .neuClickable(label = "تفاصيل ${nearest.slot.labelAr}") {
                         onOpenPrayer(PRAYER_KEY.indexOf(nearest.slot.kind).coerceAtLeast(0))
                     }
+                    .heightIn(min = 48.dp)
                     .padding(horizontal = Space.md, vertical = Space.sm),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
@@ -525,7 +638,8 @@ fun CalendarScreen(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable { ledgerOpen = true }
+                .heightIn(min = 48.dp)
+                .neuClickable(label = "دفتر الشهر") { ledgerOpen = true }
                 .padding(vertical = Space.sm),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -557,9 +671,10 @@ fun CalendarScreen(
                 days = windowDays,
                 prayer = stripPrayer,
                 title = window.titleAr,
-                onOpenDay = { day ->
+                primaryHijri = axis == app.miqat.core.CalendarContext.HIJRI,
+                onOpenDay = { y, m, day ->
                     ledgerOpen = false
-                    onOpenDay(windowDays.first().first, windowDays.first().second, day)
+                    onOpenDay(y, m, day)
                 },
                 onShare = {
                     // the month's ledger, as a card you can share

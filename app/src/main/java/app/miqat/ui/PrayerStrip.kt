@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -80,25 +82,35 @@ internal fun PrayerStrip(
     Column(
         Modifier
             .fillMaxWidth()
-            .cardSurface(RoundedCornerShape(Radius.card))
+            .neuSurface(Radius.card, raised = false, depth = NeuDepth.SHALLOW)
             .padding(Space.md),
     ) {
         Row(
-            Modifier.fillMaxWidth(),
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()), // seven names can overflow 360dp
             horizontalArrangement = Arrangement.spacedBy(Space.xs),
         ) {
             PRAYER_NAMES.forEachIndexed { i, name ->
                 val selected = i == prayer
-                Text(
-                    name,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(Radius.chip))
-                        .background(if (selected) scheme.primary else scheme.surfaceVariant)
-                        .clickable { onPick(i) }
-                        .padding(horizontal = Space.sm, vertical = 4.dp),
-                )
+                Box(
+                    Modifier
+                        .heightIn(min = 48.dp)
+                        .then(
+                            if (selected) Modifier.neuSurface(
+                                Radius.chip, raised = true, depth = NeuDepth.SHALLOW,
+                            ) else Modifier,
+                        )
+                        .neuClickable(label = "عرض انحراف $name") { onPick(i) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) scheme.primary else scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = Space.sm),
+                    )
+                }
             }
         }
         Spacer(Modifier.height(Space.sm))
@@ -108,7 +120,7 @@ internal fun PrayerStrip(
                 .fillMaxWidth()
                 .height(56.dp)
                 .clip(RoundedCornerShape(Radius.row))
-                .clickable { onLongPress() },
+                .neuClickable(label = "السنة كلها") { onLongPress() },
         ) {
             if (points.size < 2) return@Canvas
             val w = size.width

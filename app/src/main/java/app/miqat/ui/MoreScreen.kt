@@ -132,15 +132,15 @@ fun MoreScreen(
             // so the grid never shows a ragged bottom edge.
             Row(
                 Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                horizontalArrangement = Arrangement.spacedBy(Space.md),
             ) {
                 pair.forEach { tile ->
                     Column(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .cardSurface(RoundedCornerShape(Radius.card))
-                            .clickable { onOpen(tile.target) }
+                            .neuSurface(Radius.card, raised = true, depth = NeuDepth.NORMAL)
+                            .neuClickable(label = tile.title) { onOpen(tile.target) }
                             .padding(Space.md),
                     ) {
                         Text(

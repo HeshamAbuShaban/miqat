@@ -46,7 +46,9 @@ fun SettingsScreen(
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(horizontal = Space.lg, vertical = Space.sm),
         )
-        SectionLabel("الموقع", Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
+        // FIVE groups, every row kept. Where/when → how I'm told → what I
+        // see → which date → about. (Was eight one-row sections.)
+        SectionLabel("المواقيت", Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
         NavRow(
             "المدينة",
             "${state.city.ar.ifBlank { state.city.en }}، ${state.city.countryCode}، UTC+${fmt.n(state.utcOffset.toInt())}",
@@ -59,8 +61,6 @@ fun SettingsScreen(
             onClick = { onOpen(SettingsRoute.Verify) },
         )
         Divider(Modifier.padding(horizontal = Space.lg))
-
-        SectionLabel("الحساب", Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
         NavRow(
             "طريقة الحساب",
             "${methodNameAr(method.id)}، زاوية الفجر ${fmt.decimalUnit(method.fajrAngle, 1, "°")}",
@@ -68,7 +68,7 @@ fun SettingsScreen(
         )
         Divider(Modifier.padding(horizontal = Space.lg))
 
-        SectionLabel("الإشعارات", Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
+        SectionLabel("التنبيهات", Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
         NavRow(
             "أنواع الإشعارات",
             "تمهيدية · مباشرة · تذكيرية · تحفيزية",
@@ -81,16 +81,6 @@ fun SettingsScreen(
             onClick = { onOpen(SettingsRoute.Adhan) },
         )
         Divider(Modifier.padding(horizontal = Space.lg))
-
-        SectionLabel("المؤشرات", Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
-        NavRow(
-            "المؤشرات والعرض",
-            "ما يظهر، وكم، وبأي صلاة",
-            onClick = { onOpen(SettingsRoute.Indicators) },
-        )
-        Divider(Modifier.padding(horizontal = Space.lg))
-
-        SectionLabel("الاستعداد", Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
         NavRow(
             "الاستعداد والتنبيه",
             "تنبيه مبكر ${fmt.n(state.display.urgencySoonMinutes)} د، والمدد المعروضة",
@@ -98,15 +88,13 @@ fun SettingsScreen(
         )
         Divider(Modifier.padding(horizontal = Space.lg))
 
-        SectionLabel("التقويم", Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
+        SectionLabel("العرض", Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
         NavRow(
-            "التقويم الهجري",
-            "تعديل ${fmt.n(state.display.hijriOffsetDays)} يوم، على تقويم أم القرى",
-            onClick = { onOpen(SettingsRoute.Calendar) },
+            "المؤشرات والعرض",
+            "ما يظهر، وكم، وبأي صلاة",
+            onClick = { onOpen(SettingsRoute.Indicators) },
         )
         Divider(Modifier.padding(horizontal = Space.lg))
-
-        SectionLabel("المظهر", Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
         NavRow(
             "الخط والأرقام",
             if (d.arabicIndicDigits) "أرقام عربية-هندية" else "أرقام لاتينية",
@@ -114,7 +102,15 @@ fun SettingsScreen(
         )
         Divider(Modifier.padding(horizontal = Space.lg))
 
-        SectionLabel("حول التطبيق", Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
+        SectionLabel("التاريخ الهجري", Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
+        NavRow(
+            "التقويم الهجري",
+            "تعديل ${fmt.n(state.display.hijriOffsetDays)} يوم، على تقويم أم القرى",
+            onClick = { onOpen(SettingsRoute.Calendar) },
+        )
+        Divider(Modifier.padding(horizontal = Space.lg))
+
+        SectionLabel("عن الميقات", Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
         NavRow("عن الميقات", "الإصدار · المحرك · الرخص", onClick = { onOpen(SettingsRoute.About) })
         Spacer(Modifier.height(Space.xl))
     }

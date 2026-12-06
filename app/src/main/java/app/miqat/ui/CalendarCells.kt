@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -73,11 +74,11 @@ internal fun DayCell(
     // the lens dims UNMATCHED days; nothing disappears (the ledger stays whole)
     val relevant = when (lens) {
         "صيام" -> cell.isFast
-        "مناسبات" -> cell.isRite
+        "مناسبات" -> cell.isRite || cell.occasion != app.miqat.core.DayOccasion.NONE
         else -> true
     }
     val cellAlpha by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (relevant) 1f else 0.32f, label = "lens",
+        targetValue = if (relevant) 1f else 0.78f, label = "lens",
     )
     Column(
         Modifier
@@ -87,8 +88,19 @@ internal fun DayCell(
                 if (cell.isToday) Modifier.neuSurface(Radius.row, raised = false, depth = NeuDepth.NORMAL)
                 else Modifier,
             )
-            .graphicsLayer { alpha = cellAlpha }
-            .clickable { onClick() }
+            .graphicsLayer { alpha = if (cell.isToday) 1f else cellAlpha }
+            .neuClickable(
+                label = buildString {
+                    append("يوم ")
+                    append(fmt.n(cell.hijriDay))
+                    append(" ")
+                    append(Hijri.MONTHS_AR.getOrElse(cell.hijriMonth - 1) { "" })
+                    if (cell.isToday) append(" · اليوم")
+                    if (cell.isFast) append(" · صيام")
+                    if (cell.occasion != app.miqat.core.DayOccasion.NONE) append(" · مناسبة")
+                },
+            ) { onClick() }
+            .heightIn(min = 58.dp)   // every row the same height; nothing jumps
             .padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -105,8 +117,15 @@ internal fun DayCell(
         if (showPrimary) {
             Text(
                 text = if (primaryHijri) fmt.n(cell.hijriDay) else fmt.n(cell.gregorianDay),
-                style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = TabularFigures),
-                color = if (cell.isToday) app.miqat.ui.Neo.brass else scheme.onSurface,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontFamily = Kufi, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = TabularFigures,
+                ),
+                color = when {
+                    cell.isToday -> scheme.primary   // AA on both schemes (paper brass in light)
+                    cell.isFast -> scheme.secondary   // a fasting day owns the teal
+                    else -> scheme.onSurface
+                },
             )
         }
         if (showSecondary) {
@@ -116,18 +135,11 @@ internal fun DayCell(
                 color = scheme.onSurfaceVariant,
             )
         }
-        if (cell.turnsHere && cell.turnsToLabel.isNotBlank()) {
-            Text(
-                text = cell.turnsToLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.primary,
-                maxLines = 1,
-            )
-        }
-        if (showEvents && (emphasiseActs || cell.isFast || cell.isRite)) {
-            Spacer(Modifier.height(3.dp))
-            // BADGES, not hairlines: SHAPE says the type, SIZE says the level
-            // (the founder's card-type language, without a game score).
+        // the sigil slot is ALWAYS reserved: rows never jump between a day
+        // with a mark and one without (the doc claimed this; the code didn't)
+        Spacer(Modifier.height(3.dp))
+        Box(Modifier.height(13.dp), contentAlignment = Alignment.Center) {
+          if (showEvents) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.Bottom,
@@ -138,37 +150,37 @@ internal fun DayCell(
                 when (cell.fastKind) {
                     // R1 — nafl: raw cut stone, hollow, square corners
                     app.miqat.core.IslamicDays.FastDay.MON_THU -> Box(
-                        Modifier.width(12.dp).height(6.dp)
+                        Modifier.width(10.dp).height(5.dp)
                             .border(1.dp, scheme.secondary, RoundedCornerShape(0.dp)),
                     )
                     // R2 — sunnah: dressed once, a trace of ink inside
                     app.miqat.core.IslamicDays.FastDay.WHITE,
                     app.miqat.core.IslamicDays.FastDay.ASHURA,
                     app.miqat.core.IslamicDays.FastDay.SIX_SHAWWAL -> Box(
-                        Modifier.width(16.dp).height(7.dp)
+                        Modifier.width(14.dp).height(6.dp)
                             .clip(RoundedCornerShape(1.dp))
                             .background(scheme.secondary.copy(alpha = 0.10f))
                             .border(1.5.dp, scheme.secondary, RoundedCornerShape(1.dp)),
                     )
                     // R3 — Arafah: double-ruled, the inner rule IS the mark
                     app.miqat.core.IslamicDays.FastDay.ARAFAH -> Box(
-                        Modifier.width(20.dp).height(7.dp)
+                        Modifier.width(16.dp).height(6.dp)
                             .clip(RoundedCornerShape(1.dp))
                             .border(2.dp, scheme.secondary, RoundedCornerShape(1.dp)),
                         contentAlignment = androidx.compose.ui.Alignment.Center,
                     ) {
                         Box(
-                            Modifier.width(14.dp).height(2.dp).background(scheme.secondary),
+                            Modifier.width(10.dp).height(1.5.dp).background(scheme.secondary),
                         )
                     }
                     // R4 — Ramadan: filled, with ONE gold inlay at the start
                     app.miqat.core.IslamicDays.FastDay.RAMADAN -> Box(
-                        Modifier.width(44.dp).height(8.dp)
+                        Modifier.width(24.dp).height(6.dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(scheme.secondary),
-                        contentAlignment = androidx.compose.ui.Alignment.CenterEnd,
+                        contentAlignment = androidx.compose.ui.Alignment.CenterStart,
                     ) {
-                        Box(Modifier.width(6.dp).height(2.dp).background(scheme.primary))
+                        Box(Modifier.width(4.dp).height(1.5.dp).background(scheme.onSecondary))
                     }
                     else -> Unit // Eid and tashreeq veto the fast badge
                 }
@@ -196,6 +208,7 @@ internal fun DayCell(
                     else -> Unit
                 }
             }
+          }
         }
     }
 }

@@ -121,19 +121,15 @@ fun FastingScreen(
 
         // THE FAST BAR — the approved hero: a measured span, not a drawing
         // of a day. The arc is gone; the Windows and their cited texts stay.
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.panel))) {
+        // (a) the big card is a DEEP CARVED WELL, not a painted rectangle
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .neuSurface(Radius.panel, raised = false, depth = NeuDepth.DEEP),
+        ) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            if (light) listOf(
-                                PaperSurface, PaperFastMid, PaperFastEnd,
-                            ) else listOf(
-                                Color(0xFF0A0D18), Color(0xFF0E1424), Color(0xFF121E22),
-                            ),
-                        ),
-                    )
                     .padding(horizontal = Space.lg, vertical = Space.lg),
             ) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -162,7 +158,7 @@ fun FastingScreen(
                     } else {
                         BigCountdown(
                             text = fmt.hms(remainingMinutes * 60L),
-                            color = if (light) PaperSaffron else Color(0xFFF0C875),
+                            color = scheme.primary,
                             sizeSp = 48f,
                         )
                     }
@@ -178,35 +174,28 @@ fun FastingScreen(
                     }
                 }
             }
-            // the bar itself — track, elapsed fill, three real ticks, two ends
+            // (c) the bar: a CARVED track with the teal liquid inside it
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Space.md)
+                    .neuSurface(Radius.row, raised = false, depth = NeuDepth.SHALLOW),
+            ) {
             Canvas(
                 Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
-                    .padding(horizontal = Space.md),
+                    .height(44.dp),
             ) {
                 val w = size.width
                 val h = size.height
                 val dp = 1.dp.toPx()
                 val y = h / 2f
-                val trackH = 24f * dp
+                val trackH = 18f * dp
                 val radius = androidx.compose.ui.geometry.CornerRadius(trackH / 2f, trackH / 2f)
-                drawRoundRect(
-                    Brush.horizontalGradient(
-                        listOf(if (light) PaperTrack else Color(0xFF132430),
-                            if (light) PaperTrackHigh else Color(0xFF20181A)),
-                        startX = w, endX = 0f,
-                    ),
-                    topLeft = Offset(0f, y - trackH / 2f),
-                    size = androidx.compose.ui.geometry.Size(w, trackH),
-                    cornerRadius = radius,
-                )
                 if (progress > 0f) {
                     drawRoundRect(
                         Brush.horizontalGradient(
-                            listOf(if (light) PaperTeal else Color(0xFF3E9C90),
-                            if (light) Teal else Color(0xFF5CC4B8),
-                            if (light) PaperMint else Color(0xFFC8F0E8)),
+                            listOf(Neo.teal.copy(alpha = 0.55f), Neo.teal),
                             startX = w, endX = w * (1f - progress),
                         ),
                         topLeft = Offset(w * (1f - progress.coerceIn(0f, 1f)), y - trackH / 2f),
@@ -215,18 +204,19 @@ fun FastingScreen(
                     )
                 }
                 listOf(0f, 0.5f, 1f).forEach { t ->
-                    drawCircle(if (light) PaperTeal else Color(0xFF3A9B8E), 1.8f * dp,
+                    drawCircle(Neo.teal.copy(alpha = 0.7f), 1.8f * dp,
                         Offset(w * (1f - t), y))
                 }
-                drawCircle(if (light) PaperTeal else Color(0xFFC8F0E8), 2.5f * dp, Offset(w, y)) // imsak
-                drawCircle(if (light) PaperEmber else Color(0xFFF06544), 3.5f * dp, Offset(0f, y)) // iftar
-                drawCircle((if (light) PaperEmber else Color(0xFFF06544)).copy(alpha = 0.45f), 7f * dp,
+                drawCircle(Neo.teal, 2.5f * dp, Offset(w, y)) // imsak
+                drawCircle(Neo.ember, 3.5f * dp, Offset(0f, y)) // iftar
+                drawCircle(Neo.ember.copy(alpha = 0.45f), 7f * dp,
                     Offset(0f, y), style = Stroke(width = 0.8f * dp))
                 val nx = w * (1f - progress.coerceIn(0f, 1f))
-                drawLine(if (light) PaperEmber else Color(0xFFFF8566), Offset(nx, y - 20f * dp),
+                drawLine(Neo.brass, Offset(nx, y - 20f * dp),
                     Offset(nx, y + 20f * dp), 6f * dp, StrokeCap.Round)
-                drawCircle(if (light) PaperGold else Color(0xFFFFE9B5), 3.2f * dp, Offset(nx, y))
+                drawCircle(Neo.brass, 3.2f * dp, Offset(nx, y))
             }
+            } // the carved track
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = Space.md),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -245,7 +235,7 @@ fun FastingScreen(
             Spacer(Modifier.height(Space.md))
         }
 
-        Spacer(Modifier.height(Space.md))
+        Spacer(Modifier.height(Space.lg))
 
         // the four anchors — a 2×2 grid, not four rows: this is what stops
         // the screen from being a list
@@ -258,13 +248,13 @@ fun FastingScreen(
             anchors.chunked(2).forEach { pair ->
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                    horizontalArrangement = Arrangement.spacedBy(Space.md),
                 ) {
                     pair.forEach { (label, time, meta) ->
                         Column(
                             Modifier
                                 .weight(1f)
-                                .cardSurface(RoundedCornerShape(Radius.card))
+                                .neuSurface(Radius.card, raised = true, depth = NeuDepth.NORMAL)
                                 .padding(Space.md),
                         ) {
                             Text(
@@ -287,16 +277,17 @@ fun FastingScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(Space.sm))
+                Spacer(Modifier.height(Space.md))
             }
         }
+
+        Spacer(Modifier.height(Space.md))
 
         // the imsak's honesty: our lead, not a ruling
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(Radius.row))
-                .background(scheme.surfaceVariant.copy(alpha = .5f))
+                .neuSurface(Radius.row, raised = false, depth = NeuDepth.SHALLOW)
                 .padding(Space.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -2,6 +2,7 @@ package app.miqat.core
 
 import android.content.Context
 import android.hardware.GeomagneticField
+import android.view.Surface
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -49,6 +50,19 @@ class CompassSensor(private val context: Context) : SensorEventListener {
     var heading: Float = 0f
         private set
 
+    /**
+     * The magnetometer's accuracy, straight from the platform
+     * ([SensorManager.SENSOR_STATUS_*]). The UI owes the user a calibration
+     * notice when this is LOW/UNRELIABLE instead of a confident needle.
+     */
+    var accuracy: Int = SensorManager.SENSOR_STATUS_UNRELIABLE
+        private set
+
+    private var hasAccuracyEvent = false
+    private var hasHeading = false
+    private var declinationFix: Fix? = null
+    private var declinationValue: Float = 0f
+
     private var started = false
 
     /** Called with the new true-north heading whenever it changes. */
@@ -83,41 +97,81 @@ class CompassSensor(private val context: Context) : SensorEventListener {
 
         val rotation = FloatArray(9)
         if (!SensorManager.getRotationMatrix(rotation, null, gravity, geomagnetic)) return
+        // remap the device frame to the SCREEN frame: in landscape a raw
+        // orientation is 90°/180° off and the needle points confidently wrong
+        val (ax, ay) = when (displayRotation()) {
+            Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
+            Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
+            Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
+            else -> SensorManager.AXIS_X to SensorManager.AXIS_Y
+        }
+        val screen = FloatArray(9)
+        if (!SensorManager.remapCoordinateSystem(rotation, ax, ay, screen)) return
         val orientation = FloatArray(3)
-        SensorManager.getOrientation(rotation, orientation)
+        SensorManager.getOrientation(screen, orientation)
 
         // the magnetic azimuth, then the local declination → true north
         val magnetic = Math.toDegrees(orientation[0].toDouble()).toFloat()
         val declination = declinationDegrees()
         val trueNorth = (magnetic + declination + 360f) % 360f
 
+        // an unreliable magnetometer (metal nearby, uncalibrated) is not a
+        // heading; keep the last good one rather than pointing confidently
+        if (hasHeading && hasAccuracyEvent &&
+            accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE
+        ) return
+
         heading = smooth(heading, trueNorth)
         onHeading?.invoke(heading)
     }
 
-    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+        if (sensor?.type == Sensor.TYPE_MAGNETIC_FIELD) {
+            this.accuracy = accuracy
+            hasAccuracyEvent = true
+        }
+    }
+
+    /** The display's rotation (the sensor frame follows the screen). */
+    @Suppress("DEPRECATION")
+    private fun displayRotation(): Int =
+        (context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager)
+            ?.defaultDisplay?.rotation ?: Surface.ROTATION_0
 
     /** The local magnetic declination (true north − magnetic north). */
     fun declinationDegrees(): Float {
         val fix = lastFix ?: return 0f
+        // GeomagneticField is expensive; cache it per fix (not per sensor event)
+        if (fix == declinationFix) return declinationValue
         val field = GeomagneticField(
             fix.latitude.toFloat(), fix.longitude.toFloat(), fix.altitude.toFloat(),
             System.currentTimeMillis(),
         )
-        return field.declination
+        declinationFix = fix
+        declinationValue = field.declination
+        return declinationValue
     }
 
     /** The city the fix belongs to (set by the caller). */
     data class Fix(val latitude: Double, val longitude: Double, val altitude: Double = 0.0)
     var lastFix: Fix? = null
 
-    /** Low-pass the heading, taking the short way round the circle. */
+    /**
+     * Low-pass the heading, taking the short way round the circle. The first
+     * reading SNAPS (easing from 0 made the needle spin from north); after
+     * that the gain grows with the error so a fast turn is not laggy while a
+     * resting phone is steady.
+     */
     private fun smooth(current: Float, target: Float): Float {
-        if (current == 0f && target == 0f) return target
+        if (!hasHeading) {
+            hasHeading = true
+            return target
+        }
         var delta = (target - current) % 360f
         if (delta > 180f) delta -= 360f
         if (delta < -180f) delta += 360f
-        return (current + delta * 0.15f + 360f) % 360f
+        val gain = 0.10f + 0.25f * (abs(delta) / 45f).coerceAtMost(1f)
+        return (current + delta * gain + 360f) % 360f
     }
 
     companion object {
@@ -129,29 +183,5 @@ class CompassSensor(private val context: Context) : SensorEventListener {
         fun aligned(angle: Float, tolerance: Float = 3f): Boolean =
             abs(((angle + 180f) % 360f) - 180f) <= tolerance
 
-        /** The great-circle bearing to the Kaaba, in degrees (true north). */
-        fun qiblaBearing(latitude: Double, longitude: Double): Float {
-            val kaabaLat = Math.toRadians(21.4225)
-            val kaabaLon = Math.toRadians(39.8262)
-            val lat = Math.toRadians(latitude)
-            val lon = Math.toRadians(longitude)
-            val dLon = kaabaLon - lon
-            val y = sin(dLon) * cos(kaabaLat)
-            val x = cos(lat) * sin(kaabaLat) - sin(lat) * cos(kaabaLat) * cos(dLon)
-            val deg = Math.toDegrees(atan2(y, x))
-            return (((deg % 360.0) + 360.0) % 360.0).toFloat()
-        }
-
-        /** The distance to the Kaaba, km (haversine). */
-        fun qiblaDistanceKm(latitude: Double, longitude: Double): Double {
-            val r = 6371.0
-            val lat1 = Math.toRadians(latitude)
-            val lat2 = Math.toRadians(21.4225)
-            val dLat = lat2 - lat1
-            val dLon = Math.toRadians(39.8262 - longitude)
-            val a = sin(dLat / 2) * sin(dLat / 2) +
-                cos(lat1) * cos(lat2) * sin(dLon / 2) * sin(dLon / 2)
-            return 2 * r * atan2(sqrt(a), sqrt(1 - a))
-        }
     }
 }

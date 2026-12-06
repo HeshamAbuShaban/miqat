@@ -321,16 +321,20 @@ fun MinuteStepper(
 
 @Composable
 private fun StepButton(symbol: String, onClick: () -> Unit) {
-    Text(
-        symbol,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier
-            .clip(RoundedCornerShape(Radius.control))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 2.dp),
-    )
+    // 48dp target, carved: the old text pill was ~40dp and flat
+    Box(
+        Modifier
+            .size(48.dp)
+            .neuSurface(Radius.control, raised = false, depth = NeuDepth.SHALLOW)
+            .clickable(onClickLabel = symbol) { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            symbol,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
 }
 
 /**

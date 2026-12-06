@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
@@ -107,18 +108,92 @@ fun Modifier.neuSurface(
         val r = radius.toPx().coerceAtMost(kotlin.math.min(w, h) / 2f)
         val plate = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(r))) }
         val surface = material.surface
-        // RAW physical dp→px light offset (mockup lx=4,ly=3); never RTL-mirrored.
-        val lx = if (reduced) 0f else phase.lx.dp.toPx()
-        val ly = if (reduced) 0f else phase.ly.dp.toPx()
-        val spread = if (reduced) 0f else kotlin.math.min(SPREAD_DP.dp.toPx(), depth.spread.toPx() * 1.6f + 4f)
-        val shadowColor = material.shadow
-        val hlColor = material.highlight
-        // `1-(1-a)^N == peak` → a = -ln(1-peak)/N for N identical layers.
-        val shadowA = (-kotlin.math.ln(1.0 - SHADOW_ALPHA.toDouble()) / LAYERS).toFloat()
-        val hlA = (-kotlin.math.ln(1.0 - HL_ALPHA.toDouble()) / LAYERS).toFloat()
+        val onPaper = surface.luminance() > 0.5f
+        val peakSh = if (onPaper) SHADOW_ALPHA_PAPER else SHADOW_ALPHA
+        val peakHl = if (onPaper) HL_ALPHA_PAPER else HL_ALPHA
+        // UNIT light direction: physical, never RTL-mirrored
+        val len = kotlin.math.hypot(phase.lx.toDouble(), phase.ly.toDouble())
+            .toFloat().coerceAtLeast(1e-3f)
+        val ux = phase.lx / len
+        val uy = phase.ly / len
+        // one spread per element, ranked by depth, capped by the element,
+        // and a hairline on small marks (a 14dp cell cannot hold an 8dp rim)
+        val spread = when {
+            reduced -> 0f
+            kotlin.math.min(w, h) < 24.dp.toPx() ->
+                kotlin.math.min(depth.spread.toPx(), 2.dp.toPx())
+            else -> kotlin.math.min(depth.spread.toPx(), kotlin.math.min(w, h) / 4f)
+        }
+        // offset applied ONCE to the whole rim, not accumulated per ring
+        val shiftX = ux * spread * OFFSET_RATIO
+        val shiftY = uy * spread * OFFSET_RATIO
+        val ring = if (LAYERS > 0) spread / LAYERS else 0f
 
-        fun shiftMag(sign: Float, l: Float, inflate: Float) =
-            kotlin.math.sign(l) * kotlin.math.min(kotlin.math.abs(l), inflate)
+        // smoothstep: flat at both ends, so no hard inner line and no tail
+        fun profile(t: Float): Float {
+            val x = t.coerceIn(0f, 1f)
+            return 1f - 3f * x * x + 2f * x * x * x
+        }
+
+        // DISJOINT annuli: ring i is the band between inflations (i-1) and i.
+        // They never overlap, so the total is exactly the per-ring alpha (the
+        // old filled rects compounded into a staircase and a glow).
+        fun drawRim(
+            scope: androidx.compose.ui.graphics.drawscope.DrawScope,
+            sign: Float, peak: Float, color: Color,
+        ) {
+            val ox = sign * shiftX
+            val oy = sign * shiftY
+            for (i in 1..LAYERS) {
+                val t = (i - 0.5f) / LAYERS
+                val a = peak * profile(t)
+                if (a <= 0.002f) continue
+                val outer = ring * i
+                val inner = ring * (i - 1)
+                val band = Path().apply {
+                    fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                    addRoundRect(RoundRect(
+                        -outer + ox, -outer + oy, w + outer + ox, h + outer + oy,
+                        CornerRadius(r + outer),
+                    ))
+                    if (inner > 0f) addRoundRect(RoundRect(
+                        -inner + ox, -inner + oy, w + inner + ox, h + inner + oy,
+                        CornerRadius(r + inner),
+                    ))
+                }
+                scope.drawPath(band, color.copy(alpha = a))
+            }
+        }
+
+        // Rasterize once per cache entry; per-frame cost is one blit.
+        val pad = if (raised) kotlin.math.ceil(spread + spread * OFFSET_RATIO).toInt() else 0
+        val bw = (w + pad * 2f).toInt().coerceAtLeast(1)
+        val bh = (h + pad * 2f).toInt().coerceAtLeast(1)
+        val image = if (reduced) null else {
+            val bmp = androidx.compose.ui.graphics.ImageBitmap(bw, bh)
+            androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
+                this, layoutDirection,
+                androidx.compose.ui.graphics.Canvas(bmp),
+                Size(bw.toFloat(), bh.toFloat()),
+            ) {
+                translate(pad.toFloat(), pad.toFloat()) {
+                    if (raised) {
+                        // RAISED: shadow outside on +dir, highlight outside on -dir
+                        drawRim(this, +1f, peakSh, material.shadow)
+                        drawRim(this, -1f, peakHl, material.highlight)
+                        drawPath(plate, surface)
+                    } else {
+                        // RECESSED: surface under, inner shadow on -dir, inner highlight on +dir
+                        drawRoundRect(color = surface, topLeft = Offset.Zero, size = Size(w, h), cornerRadius = CornerRadius(r))
+                        clipPath(plate) {
+                            drawRim(this, -1f, peakSh, material.shadow)
+                            drawRim(this, +1f, peakHl, material.highlight)
+                        }
+                    }
+                }
+            }
+            bmp
+        }
 
         onDrawBehind {
             if (reduced) {
@@ -127,71 +202,26 @@ fun Modifier.neuSurface(
                 drawPath(plate, material.outline, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                 return@onDrawBehind
             }
-            if (raised) {
-                // ---- RAISED: shadow OUTSIDE on +dir, highlight OUTSIDE on -dir, surface ON TOP.
-                // shift never exceeds inflate ⇒ d=0 at the edge always has shadow.
-                for (i in 0 until LAYERS) {
-                    val t = (i + 1f) / LAYERS
-                    val inflate = spread * t
-                    drawRoundRect(
-                        color = shadowColor.copy(alpha = shadowA),
-                        topLeft = Offset(-inflate + shiftMag(1f, lx, inflate), -inflate + shiftMag(1f, ly, inflate)),
-                        size = Size(w + inflate * 2f, h + inflate * 2f),
-                        cornerRadius = CornerRadius(r + inflate),
-                    )
-                }
-                for (i in 0 until LAYERS) {
-                    val t = (i + 1f) / LAYERS
-                    val inflate = spread * t
-                    drawRoundRect(
-                        color = hlColor.copy(alpha = hlA),
-                        topLeft = Offset(-inflate + shiftMag(-1f, lx, inflate), -inflate + shiftMag(-1f, ly, inflate)),
-                        size = Size(w + inflate * 2f, h + inflate * 2f),
-                        cornerRadius = CornerRadius(r + inflate),
-                    )
-                }
-                drawPath(plate, surface)
-            } else {
-                // ---- RECESSED: surface UNDER, shadow INSIDE on -dir, highlight INSIDE on +dir, clipPath.
-                drawRoundRect(color = surface, topLeft = Offset.Zero, size = size, cornerRadius = CornerRadius(r))
-                clipPath(plate) {
-                    val inner = spread * 1.5f
-                    for (i in 0 until LAYERS) {
-                        val t = (i + 1f) / LAYERS
-                        val inflate = inner * t
-                        drawRoundRect(
-                            color = shadowColor.copy(alpha = shadowA),
-                            topLeft = Offset(-inflate + shiftMag(-1f, lx, inflate), -inflate + shiftMag(-1f, ly, inflate)),
-                            size = Size(w + inflate * 2f, h + inflate * 2f),
-                            cornerRadius = CornerRadius(r + inflate),
-                        )
-                    }
-                    for (i in 0 until LAYERS) {
-                        val t = (i + 1f) / LAYERS
-                        val inflate = inner * t
-                        drawRoundRect(
-                            color = hlColor.copy(alpha = hlA),
-                            topLeft = Offset(-inflate + shiftMag(1f, lx, inflate), -inflate + shiftMag(1f, ly, inflate)),
-                            size = Size(w + inflate * 2f, h + inflate * 2f),
-                            cornerRadius = CornerRadius(r + inflate),
-                        )
-                    }
-                }
+            if (image != null) {
+                drawImage(image, topLeft = Offset(-pad.toFloat(), -pad.toFloat()))
             }
         }
     }
 }
 
-private const val LAYERS = 10
+private const val LAYERS = 24 // one annulus per layer; rasterized once
+/** The rim offset as a fraction of the spread (a light, not a dragged shape). */
+private const val OFFSET_RATIO = 0.3f
+
+private const val SHADOW_ALPHA_PAPER = 0.16f
+private const val HL_ALPHA_PAPER = 0.45f
 
 /** Inset shadow peak (mockup --sh / CSS inset … 12px var(--sh-strong)≈.55). */
-private const val SHADOW_ALPHA = 0.85f
+private const val SHADOW_ALPHA = 0.55f
 /** Highlight peak (mockup --hl = rgba(255,250,235,.055)). */
-private const val HL_ALPHA = 0.18f
+private const val HL_ALPHA = 0.12f
 /** Rim spread (dp); mockup inset 12px. */
-private const val SPREAD_DP = 20f
 /** Light-direction lean applied to inflated shadows. */
-private const val SHIFT = 0.3f
 
 /**
  * One tap vocabulary for the whole new UI: spring depress (2dp, 0.97),
@@ -238,6 +268,7 @@ fun Modifier.neuClickable(
         .clickable(
             interactionSource = interaction,
             indication = null,
+            role = androidx.compose.ui.semantics.Role.Button,
             onClickLabel = label,
             onClick = onClick,
         )

@@ -85,7 +85,7 @@ import app.miqat.core.MomentCategory
 enum class TopLevel(val label: String, val glyph: Glyph) {
     Home("الرئيسية", Glyph.HORIZON),
     Times("المواقيت", Glyph.TICKS),
-    Fasting("الصيام", Glyph.BRACKET),
+    Fasting("الصيام", Glyph.DATES),
     Calendar("التقويم", Glyph.CELL),
     Acts("الطاعات", Glyph.SAJDA),
 }
@@ -160,13 +160,14 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                 Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    // the rim needs room or it is clipped at the bar's edge
+                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
             ) {
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .height(66.dp)
-                        .neuSurface(Radius.panel, raised = true, depth = NeuDepth.DEEP)
+                        .neuSurface(Radius.nav, raised = true, depth = NeuDepth.SHALLOW)
                         .padding(horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -188,7 +189,10 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                             Text(
                                 dest.label,
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                color = if (selected) Neo.brass else Neo.dim,
+                                // scheme.primary is paper brass in light:
+                                // Neo.brass on paper is 1.3:1, unreadable
+                                color = if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -243,17 +247,17 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                 Route.Gaps -> GapsScreen(state, fmt) { sub = null }
                 Route.Interval -> IntervalScreen(state, fmt) { sub = null }
                 Route.Sunnah -> SunnahScreen(state, fmt) { sub = null }
-                Route.LocationSettings -> MiqatScaffold("الإعدادات", onBack = { sub = null }) {
+                Route.LocationSettings -> MiqatScaffold("الإعدادات", onBack = { sub = Route.Settings }) {
                     LocationSection(state, fmt) { pickerOpen = true }
                 }
-                Route.CalculationSettings -> MiqatScaffold("الإعدادات", onBack = { sub = null }) {
+                Route.CalculationSettings -> MiqatScaffold("الإعدادات", onBack = { sub = Route.Settings }) {
                     CalculationSection(state, fmt)
                 }
-                Route.NotificationsSettings -> MiqatScaffold("الإعدادات", onBack = { sub = null }) {
+                Route.NotificationsSettings -> MiqatScaffold("الإعدادات", onBack = { sub = Route.Settings }) {
                     NotificationsSection(state, fmt)
                 }
-                Route.VerifySettings -> VerifyScreen(state, fmt) { sub = null }
-                Route.IndicatorsSettings -> MiqatScaffold("الإعدادات", onBack = { sub = null }) {
+                Route.VerifySettings -> VerifyScreen(state, fmt) { sub = Route.Settings }
+                Route.IndicatorsSettings -> MiqatScaffold("الإعدادات", onBack = { sub = Route.Settings }) {
                     IndicatorsSection(state, fmt)
                 }
                 Route.Qibla -> QiblaScreen(state, fmt) { sub = null }
@@ -287,19 +291,19 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                 Route.Tasbih -> TasbihScreen { sub = null }
                 is Route.ActDetail -> ActDetailScreen(state, fmt, now, route.id) { sub = null }
                 Route.Distance -> DistanceScreen(state, fmt) { sub = null }
-                Route.AdhanSettings -> MiqatScaffold("الإعدادات", onBack = { sub = null }) {
+                Route.AdhanSettings -> MiqatScaffold("الإعدادات", onBack = { sub = Route.Settings }) {
                     AdhanSection(state, fmt)
                 }
-                Route.AwarenessSettings -> MiqatScaffold("الإعدادات", onBack = { sub = null }) {
+                Route.AwarenessSettings -> MiqatScaffold("الإعدادات", onBack = { sub = Route.Settings }) {
                     AwarenessSection(state, fmt)
                 }
-                Route.CalendarSettings -> MiqatScaffold("الإعدادات", onBack = { sub = null }) {
+                Route.CalendarSettings -> MiqatScaffold("الإعدادات", onBack = { sub = Route.Settings }) {
                     CalendarSection(state, fmt)
                 }
-                Route.AppearanceSettings -> MiqatScaffold("الإعدادات", onBack = { sub = null }) {
+                Route.AppearanceSettings -> MiqatScaffold("الإعدادات", onBack = { sub = Route.Settings }) {
                     AppearanceSection(state, fmt)
                 }
-                Route.AboutSettings -> MiqatScaffold("عن التطبيق", onBack = { sub = null }) {
+                Route.AboutSettings -> MiqatScaffold("عن الميقات", onBack = { sub = Route.Settings }) {
                     AboutSection()
                 }
             }

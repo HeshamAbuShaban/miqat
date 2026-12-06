@@ -43,6 +43,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.miqat.core.CompassSensor
+import app.miqat.core.Qibla
+import android.hardware.SensorManager
 
 /**
  * THE QIBLA COMPASS — the direction, not a number.
@@ -63,14 +65,18 @@ fun QiblaScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val scheme = MaterialTheme.colorScheme
 
+    // ONE source of truth for the qibla math: core/Qibla (unit-tested).
     val bearing = remember(state.city.lat, state.city.lon) {
-        CompassSensor.qiblaBearing(state.city.lat, state.city.lon)
+        Qibla.bearing(state.city.lat, state.city.lon).toFloat()
     }
     val distanceKm = remember(state.city.lat, state.city.lon) {
-        CompassSensor.qiblaDistanceKm(state.city.lat, state.city.lon)
+        Qibla.distanceKm(state.city.lat, state.city.lon)
     }
 
-    val sensor = remember { CompassSensor(context).apply { lastFix = CompassSensor.Fix(state.city.lat, state.city.lon) } }
+    // keyed on the city: a new fix must also refresh the declination
+    val sensor = remember(state.city.lat, state.city.lon) {
+        CompassSensor(context).apply { lastFix = CompassSensor.Fix(state.city.lat, state.city.lon) }
+    }
     var heading by remember { mutableFloatStateOf(0f) }
     DisposableEffect(sensor) {
         sensor.onHeading = { heading = it }
@@ -79,7 +85,22 @@ fun QiblaScreen(
     }
 
     val needle = CompassSensor.needleAngle(bearing, heading)
-    val aligned = CompassSensor.aligned(needle)
+    val available = sensor.available
+    // never claim alignment on a device that cannot sense a heading
+    val aligned = available && CompassSensor.aligned(needle)
+    val accuracy = sensor.accuracy
+    val accuracyLabel = when {
+        accuracy >= SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> "عالية"
+        accuracy >= SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> "متوسطة"
+        else -> "منخفضة"
+    }
+    val needsCalibration =
+        available && accuracy < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM
+    val brass = if (isLightTheme()) Neo.paperBrass else Neo.brass
+    val dim = if (isLightTheme()) Neo.paperDim else Neo.dim
+    val locationLine =
+        if (state.usingGps) "الموقع من نظام الموقع"
+        else "المدينة: " + state.city.ar.ifBlank { state.city.en }
 
     MiqatScaffold("القبلة", onBack = onBack) {
         Column(
@@ -98,6 +119,7 @@ fun QiblaScreen(
                     qiblaBearing = bearing,
                     heading = heading,
                     aligned = aligned,
+                    sensorAvailable = available,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -134,32 +156,43 @@ fun QiblaScreen(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(Radius.panel))
-                    .background(scheme.surface)
-                    .then(
-                        if (aligned) Modifier.background(
-                            scheme.primaryContainer, RoundedCornerShape(Radius.panel),
-                        ) else Modifier,
-                    )
+                    .neuSurface(Radius.panel, raised = false, depth = NeuDepth.NORMAL)
                     .padding(Space.md),
             ) {
                 Column {
                     Text(
                         when {
                             aligned -> "أنت متجه إلى الكعبة"
-                            sensor.available -> "أدِر الجهاز حتى يستقيم المؤشّر على الكعبة"
+                            available -> "أدِر الجهاز حتى يستقيم المؤشّر على الكعبة"
                             else -> "لا تحتوي هذا الجهاز على بوصلة — الزاوية والمسافة محسوبتان بدقّة"
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (aligned) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                        color = if (aligned) brass else scheme.onSurfaceVariant,
                     )
-                    if (sensor.available) {
+                    if (available) {
                         Text(
                             "اتجاهك الحالي: ${fmt.decimal(heading.toDouble(), 1)}°",
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = Plex),
                             color = scheme.onSurfaceVariant,
                         )
+                        Text(
+                            "دقّة البوصلة: $accuracyLabel",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = Plex),
+                            color = if (needsCalibration) brass else scheme.onSurfaceVariant,
+                        )
                     }
+                    if (needsCalibration) {
+                        Text(
+                            "المعايرة منخفضة · حرّك الهاتف على شكل ٨ حتى ترتفع الدقّة",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = Plex),
+                            color = brass,
+                        )
+                    }
+                    Text(
+                        locationLine,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = Plex),
+                        color = dim,
+                    )
                 }
             }
             Spacer(Modifier.height(Space.xl))
@@ -177,6 +210,7 @@ private fun CompassRose(
     qiblaBearing: Float,
     heading: Float,
     aligned: Boolean,
+    sensorAvailable: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -184,69 +218,59 @@ private fun CompassRose(
     val needleAngle = CompassSensor.needleAngle(qiblaBearing, heading)
 
     Canvas(modifier.aspectRatio(1f)) {
+        val u = 1.dp.toPx()               // every dimension in dp, not raw px
         val side = size.minDimension
         val center = Offset(size.width / 2f, size.height / 2f)
-        val radius = side / 2f - 10f
+        val radius = side / 2f - 6f * u
 
-        // the sky — the one rich moment inside the ring
+        // the sky inside the ring — the one rich moment
         drawCircle(
             brush = Brush.verticalGradient(
-                // the app's own night sky — the compass had a violet/plum
-                // gradient, the family the palette bans (it muddies)
-                if (light) Sky.lightBands(SkyPhase.NIGHT)
-                else Sky.bands(SkyPhase.NIGHT),
+                if (light) Sky.lightBands(SkyPhase.NIGHT) else Sky.bands(SkyPhase.NIGHT),
                 startY = center.y - radius,
                 endY = center.y + radius,
             ),
             radius = radius,
             center = center,
         )
-        // a horizon arc, like the app's own arc
-        drawArc(
-            color = (if (light) PaperGold else Gold).copy(alpha = .35f),
-            startAngle = 200f,
-            sweepAngle = 140f,
-            useCenter = false,
-            topLeft = Offset(center.x - radius * .78f, center.y - radius * .78f),
-            size = Size(radius * 1.56f, radius * 1.56f),
-            style = Stroke(width = 3f, cap = StrokeCap.Round),
-        )
 
-        // the rim + the degree ticks (the rose turns with the phone)
+        // the rose turns with the phone
         rotate(-heading, center) {
             drawCircle(
                 color = if (aligned) (if (light) PaperGold else Gold)
                     else (if (light) PaperFaint else OnDarkFaint),
                 radius = radius,
                 center = center,
-                style = Stroke(width = if (aligned) 4f else 2f),
+                style = Stroke(width = if (aligned) 3f * u else 2f * u),
             )
             for (deg in 0 until 360 step 5) {
                 val major = deg % 30 == 0
                 val a = Math.toRadians((deg - 90).toDouble())
-                val outer = radius
-                val inner = radius - if (major) 16f else 7f
+                val inner = radius - (if (major) 8f else 4f) * u
                 val c = if (major) (if (light) InkText else Color(0xFFEBE8E0))
                     else (if (light) PaperFaint else Sky.tick)
                 drawLine(
                     color = c,
                     start = Offset(
-                        center.x + (outer * cos(a)).toFloat(),
-                        center.y + (outer * sin(a)).toFloat(),
+                        center.x + (radius * cos(a)).toFloat(),
+                        center.y + (radius * sin(a)).toFloat(),
                     ),
                     end = Offset(
                         center.x + (inner * cos(a)).toFloat(),
                         center.y + (inner * sin(a)).toFloat(),
                     ),
-                    strokeWidth = if (major) 2.5f else 1.2f,
+                    strokeWidth = if (major) 1.5f * u else 1f * u,
                     cap = StrokeCap.Round,
                 )
             }
-            // the four cardinal marks, in Arabic
-            val labels = listOf("ش" to 0f, "ق" to 90f, "ج" to 180f, "غ" to 270f)
-            labels.forEach { (letter, deg) ->
-                val a = Math.toRadians((deg - 90).toDouble())
-                val r = radius - 34f
+        }
+
+        // cardinal WORDS stay upright: the position follows the rose, the
+        // text does not rotate upside-down with the bezel
+        listOf("شمال" to 0f, "شرق" to 90f, "جنوب" to 180f, "غرب" to 270f)
+            .forEach { (word, deg) ->
+                val a = Math.toRadians(((deg - heading) - 90).toDouble())
+                val r = radius - 20f * u
                 val p = Offset(
                     center.x + (r * cos(a)).toFloat(),
                     center.y + (r * sin(a)).toFloat(),
@@ -254,27 +278,28 @@ private fun CompassRose(
                 drawIntoCanvas { canvas ->
                     val paint = android.graphics.Paint().apply {
                         isAntiAlias = true
-                        color = if (light) android.graphics.Color.argb(230, 31, 27, 22)
-                            else android.graphics.Color.argb(230, 230, 226, 214)
-                        textSize = 26f
+                        color = if (light) android.graphics.Color.argb(210, 31, 27, 22)
+                            else android.graphics.Color.argb(210, 230, 226, 214)
+                        textSize = 10f * u
                         textAlign = android.graphics.Paint.Align.CENTER
                     }
-                    canvas.nativeCanvas.drawText(letter, p.x, p.y + 8f, paint)
+                    canvas.nativeCanvas.drawText(word, p.x, p.y + 3.5f * u, paint)
                 }
             }
-        }
 
-        // the phone's heading, at the top of the dial
-        val top = Offset(center.x, center.y - radius + 4f)
-        drawPath(
-            Path().apply {
-                moveTo(top.x, top.y)
-                lineTo(top.x - 9f, top.y - 15f)
-                lineTo(top.x + 9f, top.y - 15f)
-                close()
-            },
-            color = if (light) PaperEmber else Color(0xFFFF8566), // the phone's "now"
-        )
+        // the phone's heading at the top of the dial (only if it can know it)
+        if (sensorAvailable) {
+            val top = Offset(center.x, center.y - radius + 22f * u)
+            drawPath(
+                Path().apply {
+                    moveTo(top.x, top.y)
+                    lineTo(top.x - 6f * u, top.y - 10f * u)
+                    lineTo(top.x + 6f * u, top.y - 10f * u)
+                    close()
+                },
+                color = if (light) PaperEmber else Neo.ember, // the phone's "now"
+            )
+        }
 
         // the Kaaba's needle — the gold that means something
         rotate(needleAngle, center) {
@@ -284,23 +309,33 @@ private fun CompassRose(
                 color = scheme.primary,
                 start = tail,
                 end = tip,
-                strokeWidth = 7f,
+                strokeWidth = 3f * u,
                 cap = StrokeCap.Round,
             )
-            // the arrow head
             drawPath(
                 Path().apply {
                     moveTo(tip.x, tip.y)
-                    lineTo(tip.x - 13f, tip.y + 26f)
-                    lineTo(tip.x + 13f, tip.y + 26f)
+                    lineTo(tip.x - 6f * u, tip.y + 12f * u)
+                    lineTo(tip.x + 6f * u, tip.y + 12f * u)
                     close()
                 },
                 color = scheme.primary,
             )
         }
-        // the Kaaba itself, at the centre
-        drawCircle(color = scheme.surface, radius = 13f, center = center)
-        drawCircle(color = scheme.primary, radius = 13f, center = center, style = Stroke(width = 2.5f))
-        drawCircle(color = scheme.primary, radius = 4f, center = center)
+        // the Kaaba at the centre: a small cuboid with its kiswa band
+        val k = 8f * u
+        drawRoundRect(
+            color = scheme.primary,
+            topLeft = Offset(center.x - k, center.y - k),
+            size = Size(k * 2, k * 2),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f * u),
+            style = Stroke(width = 2f * u),
+        )
+        drawLine(
+            color = scheme.primary,
+            start = Offset(center.x - k, center.y - k * .3f),
+            end = Offset(center.x + k, center.y - k * .3f),
+            strokeWidth = 2f * u,
+        )
     }
 }

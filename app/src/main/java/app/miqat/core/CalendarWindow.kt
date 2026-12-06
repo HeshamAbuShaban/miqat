@@ -149,7 +149,7 @@ object CalendarWindows {
             val h = Hijri.at(gregorianYear, gregorianMonth, d, hijriOffset)
             val turn = lastMonth != 0 && (h.hMonth != lastMonth || h.hYear != lastYear)
             val placard = if (turn) {
-                "${Hijri.MONTHS_AR[(h.hMonth - 1).coerceIn(0, 11)]} ${h.hMonth}"
+                Hijri.MONTHS_AR[(h.hMonth - 1).coerceIn(0, 11)]
             } else ""
             lastMonth = h.hMonth
             lastYear = h.hYear

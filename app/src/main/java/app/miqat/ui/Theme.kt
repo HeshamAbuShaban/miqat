@@ -119,6 +119,7 @@ object Radius {
     val card = 18.dp
     val panel = 22.dp
     val hero = 28.dp
+    val nav = 20.dp
 }
 
 @Composable

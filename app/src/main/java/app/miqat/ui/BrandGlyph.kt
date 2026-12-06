@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
  * ONE STROKE FAMILY — v4: a single 2dp rounded outline on a 24-unit grid.
  * No fills, no duotone, no two weights. Selection changes COLOUR only.
  */
-enum class Glyph { HORIZON, TICKS, BRACKET, CELL, SAJDA, GRID }
+enum class Glyph { HORIZON, TICKS, DATES, CELL, SAJDA, GRID }
 
 @Composable
 fun BrandGlyph(
@@ -54,10 +54,44 @@ fun BrandGlyph(
                 drawLine(color, p(12f, 12f), p(15f, 14f), w, StrokeCap.Round)
             }
 
-            // FASTING — a disc with the fast's rule through it
-            Glyph.BRACKET -> {
-                drawCircle(color, 9f * s, p(12f, 12f), style = Stroke(width = w))
-                drawLine(color, p(12f, 4f), p(12f, 20f), w, StrokeCap.Round)
+            // FASTING — the iftar: a glass of water and a piece of bread.
+            // Four strokes, drawn large enough to read at 20dp.
+            Glyph.DATES -> {
+                val cup = Path().apply {
+                    moveTo(4.5f * s, 12.5f * s)
+                    lineTo(5f * s, 19f * s)
+                    quadraticBezierTo(5.2f * s, 21f * s, 7.5f * s, 21f * s)
+                    quadraticBezierTo(9.8f * s, 21f * s, 10f * s, 19f * s)
+                    lineTo(10.5f * s, 12.5f * s)
+                }
+                drawPath(
+                    cup, color,
+                    style = Stroke(
+                        width = w, cap = StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                    ),
+                )
+                // the water
+                drawLine(color, p(5.1f, 16.2f), p(9.9f, 16.2f), w * 0.8f, StrokeCap.Round)
+                // the loaf: a domed top, a flat base
+                val loaf = Path().apply {
+                    moveTo(13f * s, 20.5f * s)
+                    lineTo(13f * s, 15f * s)
+                    quadraticBezierTo(13f * s, 10.8f * s, 17f * s, 10.8f * s)
+                    quadraticBezierTo(21f * s, 10.8f * s, 21f * s, 15f * s)
+                    lineTo(21f * s, 20.5f * s)
+                    close()
+                }
+                drawPath(
+                    loaf, color,
+                    style = Stroke(
+                        width = w, cap = StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                    ),
+                )
+                // one score, so it reads as bread and not a rock
+                drawLine(color, p(15.4f, 15.6f), p(16.8f, 14.2f), w * 0.7f, StrokeCap.Round)
+                drawLine(color, p(17.9f, 15.6f), p(19.3f, 14.2f), w * 0.7f, StrokeCap.Round)
             }
 
             // CALENDAR — the page, its header rule, and two binding rings
@@ -72,25 +106,31 @@ fun BrandGlyph(
                 }
             }
 
-            // ACTS — the prostrating figure from the approved icon sheet
-            // (miqat_approved/icon/image_d14467ac.jpg, cell 2): the back is a
-            // dome, the arm an S to the floor, the head a separate circle.
-            // The old abstract star read as a logo, not an act of worship.
+            // ACTS — a mihrab arch on a floor line: the same 2dp geometry as
+            // the rest of the family. (The old prostrating figure had cubic
+            // curves at 1.8dp and read as a blob at 20dp.)
             Glyph.SAJDA -> {
-                val base = 20.3f * s
-                drawLine(color, p(2.5f, 20.3f), p(21.5f, 20.3f), w, StrokeCap.Round)
-                val body = Path().apply {
-                    moveTo(5f * s, base)
-                    cubicTo(4f * s, 10f * s, 8f * s, 3.2f * s, 12f * s, 4.2f * s)
-                    cubicTo(15.2f * s, 5f * s, 15.4f * s, 8f * s, 14f * s, 10.4f * s)
-                    cubicTo(12.8f * s, 12.6f * s, 13.4f * s, 14f * s, 15f * s, 15.2f * s)
-                    cubicTo(16.6f * s, 16.4f * s, 16.4f * s, 18.4f * s, 15f * s, base)
-                    close()
+                val arch = Path().apply {
+                    moveTo(6f * s, 20f * s)
+                    lineTo(6f * s, 11.5f * s)
+                    cubicTo(6f * s, 7.8f * s, 8.8f * s, 5f * s, 12f * s, 5f * s)
+                    cubicTo(15.2f * s, 5f * s, 18f * s, 7.8f * s, 18f * s, 11.5f * s)
+                    lineTo(18f * s, 20f * s)
                 }
-                drawPath(body, color, style = Stroke(width = 1.8f * s))
-                // the neck under the head, then the head itself
-                drawLine(color, p(19f, 13f), p(19f, 20.3f), w, StrokeCap.Round)
-                drawCircle(color, 2.6f * s, p(19f, 10f), style = Stroke(width = 1.8f * s))
+                drawPath(
+                    arch, color,
+                    style = Stroke(
+                        width = w,
+                        cap = StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                    ),
+                )
+                drawLine(color, p(3.5f, 20f), p(20.5f, 20f), w, StrokeCap.Round)
+                // the lamp hanging in the niche
+                drawCircle(
+                    color, 1.7f * s, p(12f, 13.5f),
+                    style = Stroke(width = w * 0.8f),
+                )
             }
 
             // CONTEXTUAL TOOLS — four squares, as in the HTML header

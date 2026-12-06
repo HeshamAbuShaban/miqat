@@ -1,40 +1,57 @@
 package app.miqat.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.miqat.core.IqamaPhase
-import app.miqat.core.Moment
+import app.miqat.core.NumFmt
+import app.miqat.core.Prayers
 import app.miqat.core.Urgency
 import app.miqat.core.UrgencyRules
 import app.miqat.core.prayerPoints
 import app.miqat.core.Timers
+import java.util.Locale
+import kotlin.math.roundToLong
 
 /**
- * THE HOME HERO — a carved well holding one answer.
+ * THE HOME HERO — one carved well, one answer, in a readable hierarchy:
  *
- * The three timing phases are inherited verbatim from the previous hero:
- * before the adhan, the adhan→iqama window, and elapsed-since-iqama. Only the
- * material changed: no sky painting, no stars, no coloured ground — the
- * countdown is brass on the same charcoal as everything else.
+ *   eyebrow   what this line is                (11sp, dim)
+ *   name      the prayer                      (Kufi 16sp)
+ *   time      ONE loud line H:MM + :SS         (58sp + 26sp, Kufi, tabular)
+ *   sub       the context, in words            (12sp, dim; numbers stronger)
+ *
+ * The loud line ALWAYS counts down to the next appointment:
+ *  - before the adhan: to the adhan;
+ *  - in the adhan→iqama window (ONLY while that iqama belongs to the current
+ *    prayer): to the iqama, with the time since the adhan demoted below;
+ *  - after the iqama, for the WHOLE rest of the gap: back to the next adhan,
+ *    with the two elapsed clocks (since adhan, since iqama) below.
+ * Ink follows urgency (brass → ember) in every phase; the progress bar is
+ * always present (brass) so the well never changes height.
  */
 @Composable
 internal fun HomeHero(
@@ -43,7 +60,8 @@ internal fun HomeHero(
     times: app.miqat.core.LocalPrayerTimes,
     tomorrowFajr: Double,
     nowState: State<Long>,
-    upcoming: List<Moment>,
+    cityLabel: String,
+    onOpenTimes: () -> Unit = {},
 ) {
     // Only this leaf reads the 1 Hz clock; the rest of Home stays minute-based.
     val now = nowState.value
@@ -54,18 +72,110 @@ internal fun HomeHero(
         state.notifications.iqamaMinutes,
         iqamaFor = { state.iqamaMinutesFor(it) },
     )
-    val phase = when {
-        timers.sinceIqamaPrayer != null -> IqamaPhase.SINCE
-        state.display.showTimerIqama && timers.currentPrayer != null &&
-            timers.iqamaIn != null -> IqamaPhase.PENDING
-        else -> IqamaPhase.BEFORE_ADHAN
-    }
     val scheme = MaterialTheme.colorScheme
     val paper = isLightTheme()
     val brass = if (paper) Neo.paperBrass else Neo.brass
-    val teal = if (paper) Neo.paperTeal else Neo.teal
     val ember = if (paper) Neo.paperEmber else Neo.ember
     val dim = if (paper) Neo.paperDim else Neo.dim
+    // numbers one step stronger than their labels: onSurface, not the same
+    // dim the label uses (in dark they were identical)
+    val ink2 = scheme.onSurface
+
+    // ---- the phase, anchored to the CURRENT prayer's own iqama --------------
+    val currentIdx = PRAYER_NAMES.indexOf(timers.currentPrayer)
+    val currentDelay =
+        if (currentIdx >= 0) state.iqamaMinutesFor(app.miqat.core.Prayers.KEYS[currentIdx]) else 0
+    val iqamaHour =
+        if (currentIdx >= 0 && currentDelay > 0) times.list[currentIdx] + currentDelay / 60.0
+        else null
+    // after the iqama: no one-hour cap (that cap belongs to the old "منذ الإقامة"
+    // line); this lasts until the next adhan
+    val pastIqama = iqamaHour != null && liveHour >= iqamaHour &&
+        liveHour - iqamaHour < 12.0
+    val sinceIqamaSeconds =
+        if (pastIqama) ((liveHour - iqamaHour!!) * 3600.0).roundToLong() else 0L
+    val showIqama = state.display.showTimerIqama
+    val pendingForCurrent = showIqama &&
+        timers.iqamaPrayer != null && timers.iqamaPrayer == timers.currentPrayer &&
+        timers.iqamaIn != null && !pastIqama
+    val phase = when {
+        pendingForCurrent -> IqamaPhase.PENDING
+        showIqama && pastIqama -> IqamaPhase.SINCE
+        else -> IqamaPhase.BEFORE_ADHAN
+    }
+
+    fun urgencyOf(seconds: Long): Urgency = if (state.display.urgencyEnabled) {
+        UrgencyRules.of(
+            seconds,
+            state.display.urgencySoonMinutes,
+            state.display.urgencyImminentMinutes,
+        )
+    } else Urgency.CALM
+
+    fun inkOf(u: Urgency): Color = when (u) {
+        Urgency.CALM -> brass
+        Urgency.SOON -> ember.copy(alpha = 0.85f)
+        else -> ember
+    }
+
+    val name: String
+    val seconds: Long
+    val ink: Color
+    val eyebrow: String
+    val sub: AnnotatedString
+
+    fun pair(label: String, value: String): AnnotatedString = buildAnnotatedString {
+        withStyle(SpanStyle(color = dim)) { append(label) }
+        withStyle(SpanStyle(color = ink2)) { append(value) }
+    }
+
+    when (phase) {
+        IqamaPhase.PENDING -> {
+            ink = inkOf(urgencyOf(timers.iqamaSeconds))
+            name = timers.iqamaPrayer ?: timers.currentPrayer ?: "الصلاة"
+            seconds = timers.iqamaSeconds
+            eyebrow = "الإقامة القادمة"
+            sub = pair("منذ الأذان ", fmt.hms(timers.sinceSeconds))
+        }
+
+        IqamaPhase.SINCE -> {
+            ink = inkOf(urgencyOf(timers.remainingSeconds))
+            name = timers.nextPrayer ?: "—"
+            seconds = timers.remainingSeconds
+            eyebrow = "الصلاة القادمة"
+            sub = buildAnnotatedString {
+                append(pair("منذ الأذان ", fmt.hms(timers.sinceSeconds)))
+                append("   ")
+                append(pair("منذ الإقامة ", fmt.hms(sinceIqamaSeconds)))
+            }
+        }
+
+        IqamaPhase.BEFORE_ADHAN -> {
+            ink = inkOf(urgencyOf(timers.remainingSeconds))
+            name = timers.nextPrayer ?: "—"
+            seconds = timers.remainingSeconds
+            eyebrow = "الصلاة القادمة" + if (timers.nextIsTomorrow) " · غداً" else ""
+            val appointment =
+                if (showIqama && timers.iqamaPrayer == timers.nextPrayer && timers.iqamaIn != null) {
+                    "الإقامة " + fmt.hhmm(Prayers.minutesOf(liveHour + timers.iqamaSeconds / 3600.0))
+                } else {
+                    "الأذان " + fmt.hhmm(Prayers.minutesOf(timers.nextAt))
+                }
+            sub = buildAnnotatedString {
+                withStyle(SpanStyle(color = ink2)) { append(appointment) }
+                withStyle(SpanStyle(color = dim)) { append(" · $cityLabel") }
+            }
+        }
+    }
+
+    // Always a bar, always the same height: progress through the current span.
+    val fraction = when {
+        phase == IqamaPhase.PENDING ->
+            timers.sinceSeconds.toFloat() / (timers.sinceSeconds + timers.iqamaSeconds).coerceAtLeast(1L)
+        timers.currentPrayer != null ->
+            timers.sinceSeconds.toFloat() / (timers.sinceSeconds + timers.remainingSeconds).coerceAtLeast(1L)
+        else -> 0f
+    }.coerceIn(0f, 1f)
 
     Column(
         Modifier
@@ -75,133 +185,78 @@ internal fun HomeHero(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            "الموعد القادم" + if (timers.nextIsTomorrow) " · غداً" else "",
-            style = MaterialTheme.typography.labelMedium.copy(fontFamily = Plex, fontSize = 11.sp),
+            eyebrow,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = Plex, fontSize = 11.sp, lineHeight = 16.sp,
+            ),
             color = dim,
         )
-        Spacer(Modifier.height(Space.sm))
+        Spacer(Modifier.height(4.dp))
+        Text(
+            name,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = Kufi, fontSize = 16.sp, lineHeight = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = scheme.onSurface,
+        )
+        Spacer(Modifier.height(14.dp))
 
-        when (phase) {
-            IqamaPhase.PENDING -> {
-                Text(
-                    "بقي إلى إقامة " + (timers.iqamaPrayer ?: "الصلاة"),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = Plex),
-                    color = teal,
-                )
-                Spacer(Modifier.height(Space.xs))
-                Text(
-                    isolate(fmt.hms(timers.iqamaSeconds)),
-                    style = heroNumber(teal),
-                )
-                Text(
-                    "منذ أذان " + (timers.currentPrayer ?: "الصلاة") + " " +
-                        fmt.hms(timers.sinceSeconds),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = Plex),
-                    color = scheme.onSurface,
-                )
-                val whole = (timers.sinceSeconds + timers.iqamaSeconds).coerceAtLeast(1L)
-                Spacer(Modifier.height(Space.md))
-                Box(
-                    Modifier.fillMaxWidth().height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(if (paper) Neo.paperBg else Neo.bg),
-                ) {
-                    Box(
-                        Modifier.fillMaxWidth(timers.sinceSeconds.toFloat() / whole)
-                            .height(4.dp).clip(RoundedCornerShape(2.dp))
-                            .background(teal),
-                    )
-                }
-            }
-
-            IqamaPhase.SINCE -> {
-                Text(
-                    "منذ إقامة " + (timers.sinceIqamaPrayer ?: "الصلاة"),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = Plex),
-                    color = brass,
-                )
-                Spacer(Modifier.height(Space.xs))
-                Text(isolate(fmt.hms(timers.sinceIqamaSeconds)), style = heroNumber(brass))
-                Text(
-                    "داخل وقت " + (timers.currentPrayer ?: "الصلاة"),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = Plex),
-                    color = scheme.onSurface,
-                )
-            }
-
-            IqamaPhase.BEFORE_ADHAN -> {
-                val urgency = if (state.display.urgencyEnabled) {
-                    UrgencyRules.of(
-                        timers.remainingSeconds,
-                        state.display.urgencySoonMinutes,
-                        state.display.urgencyImminentMinutes,
-                    )
-                } else Urgency.CALM
-                val ink = when (urgency) {
-                    Urgency.CALM -> brass
-                    Urgency.SOON -> ember.copy(alpha = 0.85f)
-                    else -> ember
-                }
-                val total = timers.remainingSeconds
-                // BIG is H:MM, SMALL is :SS — converting seconds to minutes
-                // before the split is what keeps them from printing the same
-                // seconds twice.
-                val totalMin = total / 60L
-                val big = app.miqat.core.NumFmt.digits(
-                    "%02d:%02d".format(totalMin / 60, totalMin % 60), fmt.ar,
-                )
-                val sec = app.miqat.core.NumFmt.digits(":%02d".format(total % 60), fmt.ar)
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        isolate(sec),
-                        style = MaterialTheme.typography.displayMedium.copy(
-                            fontFamily = Kufi, fontSize = 26.sp, fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = TabularFigures,
-                        ),
-                        color = ink.copy(alpha = 0.62f),
-                    )
-                    Spacer(Modifier.width(2.dp))
-                    Text(isolate(big), style = heroNumber(ink))
-                }
-                Text(
-                    timers.nextPrayer ?: "—",
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontFamily = Kufi, fontSize = 26.sp,
-                    ),
-                    color = scheme.onSurface,
-                )
-            }
+        // ONE loud line, one LTR run: H:MM large, :SS small on the same
+        // baseline. The split is in MINUTES so seconds never print twice.
+        val total = seconds.coerceAtLeast(0L)
+        val totalMin = total / 60L
+        val big = NumFmt.digits(
+            String.format(Locale.ROOT, "%d:%02d", totalMin / 60, totalMin % 60), fmt.ar,
+        )
+        val sec = NumFmt.digits(String.format(Locale.ROOT, ":%02d", total % 60), fmt.ar)
+        val time = buildAnnotatedString {
+            append("\u2066")
+            append(big)
+            withStyle(
+                SpanStyle(
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    // demoted but still legible: same ink, lower emphasis
+                    color = ink.copy(alpha = 0.65f),
+                ),
+            ) { append(sec) }
+            append("\u2069")
         }
+        Text(
+            time,
+            style = MaterialTheme.typography.displayLarge.copy(
+                fontFamily = Kufi, fontWeight = FontWeight.Bold, fontSize = 58.sp,
+                lineHeight = 58.sp,
+                fontFeatureSettings = TabularFigures, color = ink,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both,
+                ),
+            ),
+        )
+        Spacer(Modifier.height(10.dp))
 
-        if (upcoming.isNotEmpty()) {
-            Spacer(Modifier.height(Space.md))
-            Text(
-                "بعد ذلك · " + upcoming.take(2).joinToString(" · ") {
-                    it.labelAr + " " + fmt.hhmmShort(it.minuteOfDay)
-                },
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = Plex, fontSize = 10.sp),
-                color = dim,
+        Text(
+            sub,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = Plex, fontSize = 12.sp, lineHeight = 18.sp,
+                fontFeatureSettings = TabularFigures,
+            ),
+        )
+        Spacer(Modifier.height(Space.md))
+        Box(
+            Modifier.fillMaxWidth().height(4.dp)
+                .neuSurface(2.dp, raised = false, depth = NeuDepth.SHALLOW),
+        ) {
+            Box(
+                Modifier.fillMaxWidth(fraction)
+                    .fillMaxHeight()
+                    .padding(1.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(brass),
             )
         }
     }
 }
-
-/** Kufi, 58sp, tabular — the one loud element on the screen. */
-@Composable
-private fun heroNumber(color: androidx.compose.ui.graphics.Color) =
-    MaterialTheme.typography.displayLarge.copy(
-        fontFamily = Kufi,
-        fontWeight = FontWeight.Bold,
-        fontSize = 58.sp,
-        lineHeight = 64.sp,
-        fontFeatureSettings = TabularFigures,
-        color = color,
-        // engraved: 0.7dp black offset, blur 0; physical (not RTL-mirrored)
-        shadow = androidx.compose.ui.graphics.Shadow(
-            color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.7f),
-            offset = androidx.compose.ui.geometry.Offset(0.7f, 0.7f),
-            blurRadius = 0f,
-        ),
-    )
-
-private fun isolate(s: String) = "\u2066$s\u2069"

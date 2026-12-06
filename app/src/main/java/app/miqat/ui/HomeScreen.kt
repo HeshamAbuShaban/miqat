@@ -1,6 +1,7 @@
 package app.miqat.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +28,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,6 +80,7 @@ fun HomeScreen(
     val timeline = rememberTimeline(state, now)
     val nowMinutes = (nowHour * 60).toInt()
     val density = state.display.homeDensity
+    val cityLabel = if (state.usingGps) "موقعك الحالي" else state.city.ar.ifBlank { state.city.en }
     val paper = isLightTheme()
     val scheme = MaterialTheme.colorScheme
     val dim = if (paper) Neo.paperDim else Neo.dim
@@ -92,9 +99,9 @@ fun HomeScreen(
 
         // 1 — the identity: the place and the day
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                 Text(
-                    if (state.usingGps) "موقعك الحالي" else state.city.ar.ifBlank { state.city.en },
+                    cityLabel,
                     style = MaterialTheme.typography.titleMedium,
                     color = scheme.onSurface,
                 )
@@ -113,7 +120,7 @@ fun HomeScreen(
                 Text(
                     IslamicDays.HIJRI_APPROX,
                     style = MaterialTheme.typography.labelSmall,
-                    color = faint,
+                    color = dim,
                 )
             }
             Spacer(Modifier.width(Space.md))
@@ -155,14 +162,36 @@ fun HomeScreen(
         Spacer(Modifier.height(Space.lg))
 
         // 3 — THE hero and its instrument
-        HomeHero(
-            state = state, fmt = fmt, times = times,
-            tomorrowFajr = tomorrowHome.fajr,
-            nowState = nowState,
-            upcoming = upcomingMoments(timeline, nowMinutes),
-        )
+        val upcoming = upcomingMoments(timeline, nowMinutes)
+        Box(Modifier.fillMaxWidth().neuClickable(label = "المواقيت", onClick = onOpenTimes)) {
+            HomeHero(
+                state = state, fmt = fmt, times = times,
+                tomorrowFajr = tomorrowHome.fajr,
+                nowState = nowState,
+                cityLabel = cityLabel,
+                onOpenTimes = onOpenTimes,
+            )
+        }
+        // «بعد ذلك» OUTSIDE the well: quiet context, and a door to the schedule
+        if (upcoming.isNotEmpty()) {
+            Spacer(Modifier.height(Space.sm))
+            Text(
+                "بعد ذلك · " + upcoming.take(2).joinToString(" · ") {
+                    it.labelAr + " " + fmt.hhmmShort(it.minuteOfDay)
+                },
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = Plex, fontSize = 10.sp),
+                color = dim,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .neuClickable(label = "المواقيت") { onOpenTimes() }
+                    .padding(horizontal = Space.md),
+            )
+        }
         Spacer(Modifier.height(Space.md))
-        SunTrack(times = times, nowMinutes = nowMinutes, fmt = fmt)
+        Box(Modifier.fillMaxWidth().neuClickable(label = "المواقيت", onClick = onOpenTimes)) {
+            SunTrack(times = times, nowMinutes = nowMinutes, fmt = fmt, onPickPrayer = onOpenPrayer)
+        }
         Spacer(Modifier.height(Space.md))
 
         // 4 — the fasting window: honest copy, no claim about the person
@@ -189,12 +218,35 @@ fun HomeScreen(
         // FASTING CHANNEL — carved groove, teal liquid inside, NOT a raised card.
         // (mirrors the mockup; no `Neo.teal.copy(alpha=.4f)`, no `←`, no DEEP card)
         val total = (maghribMinute - imsakMinute).coerceAtLeast(1)
-        val elapsedFrac = ((nowMinutes - imsakMinute).toFloat() / total).coerceIn(0f, 1f)
-        Column(Modifier.fillMaxWidth()) {
+        // the liquid only exists INSIDE the fast window; before imsak and after
+        // iftar the text counts down and the groove stays empty (it used to sit
+        // full while counting to tomorrow's imsak)
+        val elapsedFrac = if (fastingNow) {
+            ((nowMinutes - imsakMinute).toFloat() / total).coerceIn(0f, 1f)
+        } else 0f
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .neuClickable(label = "التفاصيل في الصيام", onClick = onOpenFasting),
+        ) {
             Text(fastLabel, style = MaterialTheme.typography.labelMedium.copy(fontFamily = Plex), color = dim)
             Spacer(Modifier.height(Space.xs))
-            Text(fastValue + (if (fastingNow) " · متبقٍ" else ""),
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = Plex), color = dim)
+            Text(
+                buildAnnotatedString {
+                    withStyle(
+                        SpanStyle(
+                            fontFamily = Kufi, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                            color = if (fastingNow) teal else MaterialTheme.colorScheme.onSurface,
+                        ),
+                    ) { append(fastValue) }
+                    if (fastingNow) {
+                        withStyle(SpanStyle(fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                            append(" · متبقٍ ")
+                            append(fmt.duration((maghribMinute - nowMinutes).coerceAtLeast(0)))
+                        }
+                    }
+                },
+            )
             Spacer(Modifier.height(Space.sm))
             // recessed track; teal fill inside the groove; 1dp brass tick at "now";
             // ember circle at the Iftar (maghrib) edge. RTL → "now" from right.
@@ -202,35 +254,44 @@ fun HomeScreen(
                 Modifier
                     .fillMaxWidth()
                     .height(18.dp)
-                    .neuSurface(Radius.row, raised = false, depth = NeuDepth.SHALLOW)
-                    .neuClickable(label = "التفاصيل في الصيام", onClick = onOpenFasting),
+                    .neuSurface(Radius.row, raised = false, depth = NeuDepth.SHALLOW),
             ) {
                 val paper = isLightTheme()
                 val tealC = if (paper) Neo.paperTeal else Neo.teal
                 val emberC = if (paper) Neo.paperEmber else Neo.ember
-                // teal liquid filling the groove (right = imsak; fill toward left = elapsed)
-                Box(
-                    Modifier
-                        .fillMaxWidth(elapsedFrac)
-                        .height(18.dp)
-                        .align(androidx.compose.ui.Alignment.CenterEnd)
-                        .background(tealC, androidx.compose.foundation.shape.RoundedCornerShape(Radius.row)),
-                )
-                // 1px Neo.brass vertical tick at the "now" edge
+                // teal liquid inside the groove. RTL: Start = RIGHT = imsak, so
+                // the liquid is anchored at imsak and grows toward iftar.
                 if (fastingNow) {
                     Box(
                         Modifier
+                            .fillMaxWidth(elapsedFrac)
                             .fillMaxHeight()
-                            .width(1.dp)
-                            .align(androidx.compose.ui.Alignment.CenterEnd)
-                            .background(Neo.brass),
-                    )
+                            .padding(vertical = 2.dp)
+                            .align(androidx.compose.ui.Alignment.CenterStart)
+                            .background(tealC, androidx.compose.foundation.shape.RoundedCornerShape(Radius.row)),
+                        contentAlignment = androidx.compose.ui.Alignment.CenterEnd, // liquid's left edge = now
+                    ) {
+                        // the now edge: a dark core inside a brass rule, legible
+                        // on both the teal liquid and the carved track
+                        Box(
+                            Modifier.fillMaxHeight().width(3.dp).background(brass),
+                            contentAlignment = androidx.compose.ui.Alignment.Center,
+                        ) {
+                            Box(
+                                Modifier.fillMaxHeight().width(1.dp)
+                                    .background(if (paper) Neo.paperBg else Neo.bg),
+                            )
+                        }
+                    }
                 }
-                // ember circle at the Iftar edge
+                // imsak end (right in RTL)
                 Box(
-                    Modifier
-                        .size(7.dp)
-                        .align(androidx.compose.ui.Alignment.CenterStart)
+                    Modifier.size(5.dp).align(androidx.compose.ui.Alignment.CenterStart)
+                        .background(tealC, androidx.compose.foundation.shape.CircleShape),
+                )
+                // iftar end (left in RTL)
+                Box(
+                    Modifier.size(7.dp).align(androidx.compose.ui.Alignment.CenterEnd)
                         .background(emberC, androidx.compose.foundation.shape.CircleShape),
                 )
             }
@@ -241,7 +302,7 @@ fun HomeScreen(
 
         // 5 — three shortcuts, each a carved well (data-shaped, not a card)
         val saharMoment = timeline.firstOrNull { it.kind == Moments.SAHAR_START }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
             ShelfWell("نوافذ اليوم", "التفاصيل", "الإمساك · الإفطار", teal, onOpenFasting, Modifier.weight(1f))
             ShelfWell("بين ميقاتين", "المسافة", "أي لحظتين", scheme.onSurface, onOpenDistance, Modifier.weight(1f))
             ShelfWell(
@@ -305,7 +366,7 @@ fun HomeScreen(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .neuSurface(Radius.card, raised = false, depth = NeuDepth.SHALLOW)
+                    .neuSurface(Radius.card, raised = true, depth = NeuDepth.NORMAL)
                     .neuClickable(label = "القبلة", onClick = onOpenQibla)
                     .padding(Space.md),
             ) {
@@ -349,7 +410,7 @@ private fun ShelfWell(
 ) {
     Column(
         modifier
-            .neuSurface(Radius.card, raised = false, depth = NeuDepth.SHALLOW)
+            .neuSurface(Radius.card, raised = true, depth = NeuDepth.NORMAL)
             .neuClickable(label = label, onClick = onClick)
             .padding(Space.md),
         verticalArrangement = Arrangement.spacedBy(Space.xs),

@@ -33,7 +33,7 @@ never needed for its core job.
 | **Ministry-grade accuracy** | the time engine is a faithful, fully-decoded rebuild of a proven production prayer app's engine, then verified against its own official-timetable corpus — **87.8% @ ±1 min across 21 calculation methods** (100% on some), with the donor's seasonal-correction layer decoded and re-implemented ([engine-parity.md](docs/engine-parity.md)) |
 | **Own time-zone database** | historical tz table shipped in-app — correct times on old devices, no ICU surprises |
 | **Beyond prayer times** | Islamic-day engine: Eid, Arafah, Ashura, white days, Ramadan boundaries, night thirds (أثلاث الليل), voluntary-fasting reminders — all computed offline |
-| **Modern, kind UI** | Jetpack Compose + Material 3, RTL-first (Arabic typography first-class). Dark ink and cream paper are two deliberate translations of the same "Day-Arc" design; the sky, fast bar and compass follow the hour in both themes. Full accessibility — where the donor app stopped short |
+| **Modern, kind UI** | Jetpack Compose, RTL-first (Arabic typography first-class). One neumorphic material (v4): charcoal or cream paper, no card fills, depth from a soft rim only, and the light source rotates with the sun's phase. Full accessibility — where the donor app stopped short |
 | **Widgets that tell the truth** | a full 4×2 widget and a compact 2×1 widget, both following the app theme, drawing the real prayer arc at the real times; minute-only by design (RemoteViews cannot keep seconds true) |
 | **Battery-kind scheduling** | exact alarms + re-arm receivers, no always-on foreground service, opt-in countdown notification |
 
@@ -50,6 +50,9 @@ never needed for its core job.
 | **S6-S9** | athkar, exports, calendar expansion, quality/release | partly shipped |
 | **S10-S11** | standing council + six-phase audit | ✅ done |
 | **S12-S13** | light-mode craft, themed widgets, Acts redesign, floating pill | ✅ done |
+| **S14** | deeper audit: broken More card, lying legend, 48dp floor | ✅ done |
+| **S15** | neumorphic v4 rebrand, session 1: Home + shared chrome | ✅ done |
+| **S16** | v4 rework after founder review: rim engine, Home, Times, Calendar, Qibla, Settings, Acts, More, Verify | 🚧 in progress (see ROADMAP) |
 
 The full ladder lives in [ROADMAP.md](ROADMAP.md); decisions in
 [docs/decisions.md](docs/decisions.md); the reverse-engineering teardown in
@@ -71,7 +74,7 @@ $HOME/gradle-8.10.2/bin/gradle :app:assembleDebug :app:testDebugUnitTest
 
 ### Verification gates
 
-Every UI change must leave these green (126 unit tests at last run):
+Every UI change must leave these green (144 unit tests at last run):
 
 ```bash
 python3 -I tools/verify_engine.py        # donor-engine parity, 87.78% @ ±1m

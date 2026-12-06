@@ -70,7 +70,7 @@ fun TasbihScreen(onBack: () -> Unit) {
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .cardSurface(RoundedCornerShape(Radius.card))
+                        .neuSurface(Radius.card, raised = false, depth = NeuDepth.SHALLOW)
                         .padding(Space.md),
                 ) {
                     Text(

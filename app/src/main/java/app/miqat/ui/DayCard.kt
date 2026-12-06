@@ -55,7 +55,7 @@ fun DayCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .cardSurface(RoundedCornerShape(Radius.panel))
+            .neuSurface(Radius.panel, raised = false, depth = NeuDepth.SHALLOW)
             .padding(Space.lg),
     ) {
         // both dates, equal weight — the Hijri and the Gregorian are one day

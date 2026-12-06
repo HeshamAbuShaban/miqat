@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,9 +19,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -40,6 +44,7 @@ fun SunTrack(
     times: app.miqat.core.LocalPrayerTimes,
     nowMinutes: Int,
     fmt: Fmt,
+    onPickPrayer: ((Int) -> Unit)? = null,
 ) {
     val paper = isLightTheme()
     val scheme = MaterialTheme.colorScheme
@@ -50,20 +55,28 @@ fun SunTrack(
     val fajrMinutes = minutes.first()
     val ishaMinutes = minutes.last()
     val positions = Track.tickPositions(minutes, fajrMinutes, ishaMinutes)
-    val night = Track.isNight(nowMinutes, fajrMinutes, ishaMinutes)
-    val position = Track.positionFromRight(nowMinutes, fajrMinutes, ishaMinutes)
+    val maghribMinutes = minutes[4]
+    // The luminary swaps at SUNSET, not at Isha: after maghrib the sun is
+    // below the horizon even though Isha has not come yet (that was why the
+    // founder saw no moon at night). The moon then travels maghrib → Fajr.
+    val night = nowMinutes >= maghribMinutes || nowMinutes < fajrMinutes
+    val position = if (night) {
+        1f - Track.fractionOfNight(nowMinutes, maghribMinutes, fajrMinutes)
+    } else {
+        Track.fractionOfDay(nowMinutes, fajrMinutes, ishaMinutes)
+    }
     val nextIndex = minutes.indexOfFirst { it > nowMinutes }.let { if (it < 0) 0 else it }
 
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Text(
-                "مسار الشمس",
+                if (night) "مسار القمر" else "مسار الشمس",
                 style = MaterialTheme.typography.labelMedium.copy(fontFamily = Plex),
                 color = dim,
                 modifier = Modifier.weight(1f),
             )
             Text(
-                if (night) "القمر · بين العشاء والفجر" else "بين الفجر والعشاء",
+                trackSpan(minutes, nowMinutes, night),
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = Plex),
                 color = if (night) scheme.primary else dim,
             )
@@ -84,7 +97,8 @@ fun SunTrack(
             val w = maxWidth
             // real ticks, at their true computed positions, right = Fajr
             minutes.forEachIndexed { i, minute ->
-                val x = (w * (1f - positions[i]) - 1.dp).coerceIn(0.dp, (w - 2.dp).coerceAtLeast(0.dp))
+                val x = (22.dp + (w - 44.dp) * (1f - positions[i]) - 1.dp)
+                    .coerceIn(0.dp, (w - 2.dp).coerceAtLeast(0.dp))
                 val loud = i == nextIndex
                 Box(
                     Modifier
@@ -109,13 +123,13 @@ fun SunTrack(
                 Canvas(Modifier.matchParentSize()) {
                     val c = Offset(size.width / 2f, size.height / 2f)
                     val r = 22.dp.toPx()
-                    val glow = 50.dp.toPx()
+                    val glow = 34.dp.toPx()
                     val brass = Neo.sunMid
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                brass.copy(alpha = if (night) 0.18f else 0.52f),
-                                brass.copy(alpha = if (night) 0.06f else 0.16f),
+                                brass.copy(alpha = if (night) 0.10f else 0.26f),
+                                brass.copy(alpha = if (night) 0.04f else 0.08f),
                                 Color.Transparent,
                             ),
                             center = c, radius = glow,
@@ -124,12 +138,20 @@ fun SunTrack(
                     )
                     if (night) {
                         val pale = Neo.moonPale
-                        drawCircle(pale.copy(alpha = 0.95f), r * 0.86f, c)
-                        // a second, surface-coloured disc carves the crescent
+                        // on paper a pale moon is invisible: it gets the warm
+                        // brass ink and a rim, then the same crescent bite
+                        val moonInk = if (paper) Neo.paperBrass else pale
+                        drawCircle(moonInk, r * 0.86f, c)
+                        if (paper) {
+                            drawCircle(
+                                Neo.paperBrass.copy(alpha = 0.65f), r * 0.86f, c,
+                                style = Stroke(width = 1.dp.toPx()),
+                            )
+                        }
                         drawCircle(
                             if (paper) Neo.paperBg else Neo.bg,
-                            r * 0.78f,
-                            c + Offset(r * 0.38f, -r * 0.14f),
+                            r * 0.74f,
+                            c + Offset(r * 0.52f, -r * 0.22f),
                         )
                     } else {
                         drawCircle(
@@ -156,21 +178,23 @@ fun SunTrack(
             }
         }
 
-        // two staggered rows: the label for tick i sits at the tick's own x.
-        BoxWithConstraints(
-            Modifier.fillMaxWidth().height(64.dp),
-            contentAlignment = Alignment.TopEnd,
+        // ONE row, six equal slots: the mockup's own choice. Real-x labels
+        // needed two staggered rows (the dawn pair is 10% apart) and the
+        // stagger is what read as misalignment; equal slots align by construction.
+        Row(
+            Modifier.fillMaxWidth().height(52.dp).padding(top = 2.dp),
+            verticalAlignment = Alignment.Top,
         ) {
-            val w = maxWidth
             minutes.forEachIndexed { i, minute ->
-                val labelW = 52.dp
-                val x = (w * (1f - positions[i]) - labelW / 2)
-                    .coerceIn(0.dp, (w - labelW).coerceAtLeast(0.dp))
-                val y = if (i % 2 == 0) 2.dp else 34.dp
                 Column(
                     Modifier
-                        .absoluteOffset(x = x, y = y)
-                        .width(labelW),
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .then(
+                            if (onPickPrayer != null) Modifier.neuClickable(
+                                label = "موعد ${PRAYER_NAMES[i]}",
+                            ) { onPickPrayer(i) } else Modifier,
+                        ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
@@ -178,6 +202,7 @@ fun SunTrack(
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = Plex, fontSize = 10.sp),
                         color = if (i == nextIndex) ember else dim,
                         textAlign = TextAlign.Center,
+                        maxLines = 1,
                     )
                     Text(
                         fmt.hhmmShort(minute),
@@ -186,11 +211,26 @@ fun SunTrack(
                             fontWeight = FontWeight.SemiBold,
                             fontFeatureSettings = TabularFigures,
                         ),
-                        color = if (i == nextIndex) ember else faint,
+                        color = if (i == nextIndex) ember else dim,
                         textAlign = TextAlign.Center,
+                        maxLines = 1,
                     )
                 }
             }
         }
+    }
+}
+
+/** «بين X وY» — the span being stood in, from the real minutes. */
+private fun trackSpan(minutes: List<Int>, nowMinutes: Int, night: Boolean): String {
+    val fajr = minutes[0]; val sunrise = minutes[1]; val dhuhr = minutes[2]
+    val asr = minutes[3]; val maghrib = minutes[4]; val isha = minutes[5]
+    return when {
+        night -> "بين المغرب والفجر"
+        nowMinutes < sunrise -> "بين الفجر والشروق"
+        nowMinutes < dhuhr -> "بين الشروق والظهر"
+        nowMinutes < asr -> "بين الظهر والعصر"
+        nowMinutes < maghrib -> "بين العصر والمغرب"
+        else -> "بين المغرب والعشاء"
     }
 }

@@ -1,18 +1,19 @@
 package app.miqat.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -24,27 +25,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.miqat.core.OfficialTimes
 import app.miqat.core.Reconciliation
 
 /**
- * VERIFICATION — «تحقّق من المواعيد»: the user types the official timetable of
- * their city; the app shows, prayer by prayer, how far its own computation is
- * from it, and can adopt the differences as the manual adjustments.
- *
- * The copy is the honest one: a published table is not always right either, so
- * the app shows the differences rather than declaring a winner — and it never
- * sends anything anywhere.
+ * VERIFICATION — «تحقّق من المواعيد»: the official timetable is compared
+ * prayer by prayer with the app's computation, then optionally adopted as
+ * manual adjustments. Nothing is sent anywhere.
  */
 @Composable
 fun VerifyScreen(state: AppState, fmt: Fmt, onBack: () -> Unit) {
-    val now = System.currentTimeMillis()
-    val (y, m, d) = state.cityDate(now)
-    val computed = state.times(y, m, d)
-    val computedMinutes = computed.list.map { minutesOf(it) }
+    val (y, m, d) = state.cityDate(System.currentTimeMillis())
+    val computed = state.times(y, m, d).list.map { minutesOf(it) }
+    val focus = LocalFocusManager.current
+    val scheme = MaterialTheme.colorScheme
+    val dim = scheme.onSurfaceVariant
 
     var fajr by remember { mutableStateOf("") }
     var sunrise by remember { mutableStateOf("") }
@@ -53,140 +53,171 @@ fun VerifyScreen(state: AppState, fmt: Fmt, onBack: () -> Unit) {
     var maghrib by remember { mutableStateOf("") }
     var isha by remember { mutableStateOf("") }
     var applied by remember { mutableStateOf(false) }
+    var beforeAdjusts by remember { mutableStateOf(state.adjusts) }
+    var beforeOfficial by remember { mutableStateOf(state.officialAdopted) }
 
-    val fields: List<Pair<String, (String) -> Unit>> = listOf(
-        "الفجر" to { v: String -> fajr = v },
-        "الشروق" to { v: String -> sunrise = v },
-        "الظهر" to { v: String -> dhuhr = v },
-        "العصر" to { v: String -> asr = v },
-        "المغرب" to { v: String -> maghrib = v },
-        "العشاء" to { v: String -> isha = v },
-    )
+    val labels = listOf("الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء")
     val values = listOf(fajr, sunrise, dhuhr, asr, maghrib, isha)
-    val parsed = values.map { OfficialTimes.parse(it) }
-    val complete = parsed.all { it != null }
-    val official = if (complete) OfficialTimes(
+    val setters = listOf<(String) -> Unit>(
+        { fajr = it }, { sunrise = it }, { dhuhr = it }, { asr = it }, { maghrib = it }, { isha = it },
+    )
+    val parsed = values.map { OfficialTimes.parse(normalizeTime(it)) }
+    val official = if (parsed.all { it != null }) OfficialTimes(
         parsed[0]!!, parsed[1]!!, parsed[2]!!, parsed[3]!!, parsed[4]!!, parsed[5]!!,
     ) else null
-    val reconciliation = official?.let { Reconciliation(computedMinutes, it.asList()) }
+    val reconciliation = official?.let { Reconciliation(computed, it.asList()) }
+    val invalid = labels.indices.filter { values[it].isNotBlank() && parsed[it] == null }
+    val filled = values.count { it.isNotBlank() }
 
     MiqatScaffold("تحقّق من المواعيد", onBack = onBack) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.lg),
-        ) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.lg)) {
             Spacer(Modifier.height(Space.sm))
             Text(
-                "أدخل مواقيت مدينتك الرسمية — من المسجد أو الجهة التي تعتمدها — " +
-                    "وستريك الفرق بين ما حسبه التطبيق وما هو معتمد عندك.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                "أدخل مواقيت مدينتك الرسمية — من المسجد أو الجهة التي تعتمدها — وسيقارنها التطبيق بحسابه.",
+                style = MaterialTheme.typography.bodyMedium, color = dim,
             )
-            Spacer(Modifier.height(Space.sm))
-            Text(
-                "لا يُرسل شيء إلى أي جهة — المقارنة على جهازك وحده.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(Space.md))
+            Text("لا يُرسل شيء إلى أي جهة — المقارنة على جهازك وحده.", style = MaterialTheme.typography.bodySmall, color = dim)
 
-            fields.forEachIndexed { i, (label, setter) ->
+            StepTitle("١", "المواعيد الرسمية", "اكتب الساعة:الدقيقة، مثل ٥:١٠ أو 17:10")
+            labels.forEachIndexed { i, label ->
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = Space.xs),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    Text(label, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface)
                     OutlinedTextField(
                         value = values[i],
-                        onValueChange = setter,
-                        modifier = Modifier.width(120.dp),
+                        onValueChange = { setters[i](it); applied = false },
+                        modifier = Modifier.width(132.dp),
                         singleLine = true,
-                        placeholder = { Text("٥:١٠", color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                            textAlign = TextAlign.Center,
-                            fontFeatureSettings = TabularFigures,
+                        isError = values[i].isNotBlank() && parsed[i] == null,
+                        placeholder = { Text("٥:١٠", color = dim) },
+                        keyboardOptions = KeyboardOptions(imeAction = if (i == labels.lastIndex) ImeAction.Done else ImeAction.Next),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focus.moveFocus(FocusDirection.Next) }, onDone = { focus.clearFocus() },
                         ),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center, fontFeatureSettings = TabularFigures),
                     )
                 }
             }
+            Text(
+                when {
+                    invalid.isNotEmpty() -> "وقت غير صالح: " + invalid.joinToString("، ") { labels[it] } + " — استخدم ٥:١٠ أو 17:10."
+                    filled == 0 -> "أدخل المواعيد الستة لتظهر المقارنة."
+                    filled < labels.size -> "بقي ${fmt.n(labels.size - filled)} مواعيد لإكمال المقارنة."
+                    else -> "المواعيد الستة جاهزة للمقارنة."
+                },
+                style = MaterialTheme.typography.bodySmall, color = if (invalid.isEmpty()) dim else scheme.error,
+                modifier = Modifier.padding(top = Space.xs),
+            )
 
             if (reconciliation != null) {
-                Spacer(Modifier.height(Space.md))
+                val match = reconciliation.maxDelta <= 1
+                val tab = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TabularFigures)
+                StepTitle("٢", "المقارنة", "حساب التطبيق مقابل الجدول الرسمي")
                 Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(Radius.panel))
+                    Modifier.fillMaxWidth()
+                        .neuSurface(Radius.panel, raised = false, depth = NeuDepth.NORMAL)
                         .padding(Space.lg),
                 ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (match) "مطابق" else "مختلف", style = MaterialTheme.typography.titleLarge,
+                            color = if (match) scheme.secondary else scheme.tertiary)
+                        Spacer(Modifier.weight(1f))
+                        Text("أقصى فرق ${fmt.n(reconciliation.maxDelta)} د",
+                            style = MaterialTheme.typography.bodySmall, color = dim)
+                    }
                     Text(
-                        "الفرق بين الموعدين",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        if (match) "المواعيد الرسمية توافق حساب التطبيق ضمن دقيقة."
+                        else "${fmt.n(reconciliation.mismatches)} من ٦ مواعيد تختلف بأكثر من دقيقة.",
+                        style = MaterialTheme.typography.bodySmall, color = dim,
                     )
-                    Spacer(Modifier.height(Space.sm))
+                    Spacer(Modifier.height(Space.md))
+                    Row(Modifier.fillMaxWidth().padding(vertical = Space.xs)) {
+                        Text("الصلاة", Modifier.weight(0.85f), style = MaterialTheme.typography.labelMedium, color = dim)
+                        Text("التطبيق", Modifier.weight(1.1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium, color = dim)
+                        Text("الرسمي", Modifier.weight(1.1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium, color = dim)
+                        Text("الفرق (د)", Modifier.weight(0.8f), textAlign = TextAlign.End, style = MaterialTheme.typography.labelMedium, color = dim)
+                    }
+                    Divider()
                     PRAYER_NAMES.forEachIndexed { i, name ->
                         val delta = reconciliation.deltas[i]
                         Row(
-                            Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                            Text(name, Modifier.weight(0.85f), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface, maxLines = 1)
+                            Text(fmt.hhmm(computed[i]), Modifier.weight(1.1f), textAlign = TextAlign.Center, style = tab, color = dim, maxLines = 1)
+                            Text(fmt.hhmm(reconciliation.official[i]), Modifier.weight(1.1f), textAlign = TextAlign.Center, style = tab, color = scheme.onSurface, maxLines = 1)
                             Text(
-                                "${fmt.hhmm(computedMinutes[i])} → ${fmt.hhmm(reconciliation.official[i])}" +
-                                    "  (${fmt.signed(delta)} د)",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TabularFigures),
-                                color = when {
-                                    kotlin.math.abs(delta) <= 1 -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    else -> MaterialTheme.colorScheme.tertiary
-                                },
+                                fmt.signed(delta), Modifier.weight(0.8f), textAlign = TextAlign.End, style = tab,
+                                color = if (kotlin.math.abs(delta) <= 1) dim else scheme.tertiary, maxLines = 1,
                             )
                         }
                     }
-                    Spacer(Modifier.height(Space.sm))
-                    Text(
-                        if (reconciliation.maxDelta <= 1) {
-                            "موافقك مع الحساب ضمن دقيقة — لا حاجة إلى تعديل."
-                        } else {
-                            "أقصى فرق ${fmt.n(reconciliation.maxDelta)} دقيقة."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (reconciliation.maxDelta > 1) {
-                        Spacer(Modifier.height(Space.md))
-                        Text(
-                            if (applied) "اعتُمدت الفروق كتعديلات يدوية" else "اعتمد الفروق كتعديلات",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (applied) MaterialTheme.colorScheme.onSurfaceVariant
-                            else MaterialTheme.colorScheme.onPrimary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(Radius.control))
-                                .background(
-                                    if (applied) MaterialTheme.colorScheme.surfaceVariant
-                                    else MaterialTheme.colorScheme.primary
-                                )
-                                .clickable {
-                                    if (!applied) {
-                                        state.updateAdjusts(reconciliation.asAdjusts())
-                                        state.markOfficial(true)
-                                        applied = true
-                                    }
+                }
+
+                StepTitle("٣", "الاعتماد", "اختياري — يجعل الفروق تعديلات يدوية")
+                if (reconciliation.maxDelta > 1 || applied) {
+                    Box(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .neuSurface(Radius.control, raised = !applied, depth = NeuDepth.NORMAL)
+                            .neuClickable(
+                                label = if (applied) "التراجع عن التعديلات" else "اعتماد الفروق كتعديلات",
+                                haptic = NeuHaptic.COMMIT,
+                            ) {
+                                if (applied) {
+                                    state.updateAdjusts(beforeAdjusts); state.markOfficial(beforeOfficial); applied = false
+                                } else {
+                                    beforeAdjusts = state.adjusts; beforeOfficial = state.officialAdopted
+                                    state.updateAdjusts(reconciliation.asAdjusts()); state.markOfficial(true)
+                                    applied = true
                                 }
-                                .padding(vertical = Space.md),
-                        )
-                        Spacer(Modifier.height(Space.xs))
-                        Text(
-                            "التعديل يظهر الآن في كل المواقيت، ويبقى السبب («تعديل يدوي») ظاهراً " +
-                                "في صفحة كل وقت — حتى لا يلبس على أحد.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                            }
+                            .padding(vertical = Space.md, horizontal = Space.lg),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(if (applied) "تراجَع عن التعديلات" else "اعتمد الفروق كتعديلات يدوية",
+                            style = MaterialTheme.typography.titleMedium, color = if (applied) dim else scheme.primary,
+                            textAlign = TextAlign.Center)
                     }
+                    Spacer(Modifier.height(Space.xs))
+                    Text(
+                        if (applied) "اعتُمدت الفروق؛ يمكنك التراجع الآن."
+                        else "سيحل هذا محل تعديلاتك اليدوية الحالية، ويمكنك التراجع ما دمت في الصفحة.",
+                        style = MaterialTheme.typography.bodySmall, color = dim,
+                    )
+                } else {
+                    Text("لا حاجة إلى تعديل: الحساب يوافق الجدول ضمن دقيقة.",
+                        style = MaterialTheme.typography.bodySmall, color = dim)
                 }
             }
             Spacer(Modifier.height(Space.xxl))
         }
+    }
+}
+
+/** A numbered step heading — the screen reads input → compare → result. */
+@Composable
+private fun StepTitle(num: String, title: String, hint: String) {
+    Column(Modifier.padding(top = Space.lg, bottom = Space.sm)) {
+        Text("$num · $title", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Arabic-Indic digits and the Arabic decimal separator, as typed or pasted. */
+private fun normalizeTime(raw: String): String = buildString {
+    raw.trim().forEach { c ->
+        append(
+            when {
+                c in '٠'..'٩' -> '0' + (c - '٠')
+                c in '۰'..'۹' -> '0' + (c - '۰')
+                c == '٫' -> ':'
+                c == 'ص' || c == 'م' -> ' '
+                else -> c
+            },
+        )
     }
 }
