@@ -115,7 +115,7 @@ object IslamicDays {
         )
         if (isTasuaa(d)) return Pair(
             "يوم تاسوعاء",
-            "من الأيام البيض ١٣–١٥ — رواه النسائي ٢٤٢٢",
+            "التاسع من المحرم", // the 13–15 line belonged to the white days, not here
         )
         if (isWhiteDays(d)) return Pair(
             "أيام البيض",
@@ -127,7 +127,7 @@ object IslamicDays {
         )
         if (isMondayThursday(d)) return Pair(
             "صيام الاثنين والخميس",
-            "﴿كَانَ النَّبِيُّ ﷺ يَتَحَرَّى صَوْمَ الِاثْنَيْنِ وَالْخَمِيسِ﴾ — رواه الترمذي ٧٤٥",
+            "«كَانَ النَّبِيُّ ﷺ يَتَحَرَّى صَوْمَ الِاثْنَيْنِ وَالْخَمِيسِ» — رواه الترمذي ٧٤٥",
         )
         if (isEveOfRamadan(d)) return Pair(
             "غداً رمضان",

@@ -65,6 +65,11 @@ fun FastingScreen(
 ) {
     val scheme = MaterialTheme.colorScheme
     val light = isLightTheme()
+    // theme-aware inks: Neo.teal/brass/ember are the dark-surface values and
+    // wash out on paper (teal ~1.9:1, brass ~1.3:1)
+    val teal = if (light) Neo.paperTeal else Neo.teal
+    val brass = if (light) Neo.paperBrass else Neo.brass
+    val ember = if (light) Neo.paperEmber else Neo.ember
     var fastsOpen by androidx.compose.runtime.remember { mutableStateOf(false) }
     val now = nowState.value
     val (y, m, d) = state.cityDate(now)
@@ -135,6 +140,7 @@ fun FastingScreen(
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         "صيام اليوم",
+                        modifier = Modifier.capText(22f, 1.35f),
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontFamily = Kufi, fontSize = 22.sp, fontWeight = FontWeight.Bold,
                         ),
@@ -195,7 +201,7 @@ fun FastingScreen(
                 if (progress > 0f) {
                     drawRoundRect(
                         Brush.horizontalGradient(
-                            listOf(Neo.teal.copy(alpha = 0.55f), Neo.teal),
+                            listOf(teal.copy(alpha = 0.55f), teal),
                             startX = w, endX = w * (1f - progress),
                         ),
                         topLeft = Offset(w * (1f - progress.coerceIn(0f, 1f)), y - trackH / 2f),
@@ -204,17 +210,17 @@ fun FastingScreen(
                     )
                 }
                 listOf(0f, 0.5f, 1f).forEach { t ->
-                    drawCircle(Neo.teal.copy(alpha = 0.7f), 1.8f * dp,
+                    drawCircle(teal.copy(alpha = 0.7f), 1.8f * dp,
                         Offset(w * (1f - t), y))
                 }
-                drawCircle(Neo.teal, 2.5f * dp, Offset(w, y)) // imsak
-                drawCircle(Neo.ember, 3.5f * dp, Offset(0f, y)) // iftar
-                drawCircle(Neo.ember.copy(alpha = 0.45f), 7f * dp,
+                drawCircle(teal, 2.5f * dp, Offset(w, y)) // imsak
+                drawCircle(ember, 3.5f * dp, Offset(0f, y)) // iftar
+                drawCircle(ember.copy(alpha = 0.45f), 7f * dp,
                     Offset(0f, y), style = Stroke(width = 0.8f * dp))
                 val nx = w * (1f - progress.coerceIn(0f, 1f))
-                drawLine(Neo.brass, Offset(nx, y - 20f * dp),
+                drawLine(brass, Offset(nx, y - 20f * dp),
                     Offset(nx, y + 20f * dp), 6f * dp, StrokeCap.Round)
-                drawCircle(Neo.brass, 3.2f * dp, Offset(nx, y))
+                drawCircle(brass, 3.2f * dp, Offset(nx, y))
             }
             } // the carved track
             Row(
@@ -341,37 +347,37 @@ fun FastingScreen(
                 FastingRow(
                     "الأيام البيض ١٣–١٥",
                     "من كل شهر هجري",
-                    "﴿أَمَرَنَا رَسُولُ اللَّهِ ﷺ أَنْ نَصُومَ مِنَ الشَّهْرِ ثَلاَثَةَ أَيَّامِ الْبِيضِ﴾ — سنن النسائي ٢٤٢٢",
+                    "«أَمَرَنَا رَسُولُ اللَّهِ ﷺ أَنْ نَصُومَ مِنَ الشَّهْرِ ثَلاَثَةَ أَيَّامِ الْبِيضِ» — سنن النسائي ٢٤٢٢",
                     days = 3,
                 )
                 FastingRow(
                     "الاثنين والخميس",
                     "كل أسبوع",
-                    "﴿كَانَ النَّبِيُّ ﷺ يَتَحَرَّى صَوْمَ الِاثْنَيْنِ وَالْخَمِيسِ﴾ — سنن الترمذي ٧٤٥",
+                    "«كَانَ النَّبِيُّ ﷺ يَتَحَرَّى صَوْمَ الِاثْنَيْنِ وَالْخَمِيسِ» — سنن الترمذي ٧٤٥",
                     days = 2,
                 )
                 FastingRow(
                     "يوم عرفة",
                     "٩ ذي الحجة",
-                    "﴿صِيَامُ يَوْمِ عَرَفَةَ أَحْتَسِبُ عَلَى اللَّهِ أَنْ يُكَفِّرَ السَّنَةَ الَّتِي قَبْلَهُ وَالسَّنَةَ الَّتِي بَعْدَهُ﴾ — صحيح مسلم ١١٦٢",
+                    "«صِيَامُ يَوْمِ عَرَفَةَ أَحْتَسِبُ عَلَى اللَّهِ أَنْ يُكَفِّرَ السَّنَةَ الَّتِي قَبْلَهُ وَالسَّنَةَ الَّتِي بَعْدَهُ» — صحيح مسلم ١١٦٢",
                     days = 1, rite = true,
                 )
                 FastingRow(
                     "عاشوراء",
                     "١٠ المحرم",
-                    "﴿هَذَا يَوْمُ عَاشُورَاءَ، وَلَمْ يُكْتَبْ عَلَيْكُمْ صِيَامُهُ، وَأَنَا صَائِمٌ﴾ — صحيح البخاري ٢٠٠٣",
+                    "«هَذَا يَوْمُ عَاشُورَاءَ، وَلَمْ يُكْتَبْ عَلَيْكُمْ صِيَامُهُ، وَأَنَا صَائِمٌ» — صحيح البخاري ٢٠٠٣",
                     days = 1, rite = true,
                 )
                 FastingRow(
                     "ستّ من شوال",
                     "٦ شوال",
-                    "﴿مَنْ صَامَ رَمَضَانَ ثُمَّ أَتْبَعَهُ سِتًّا مِنْ شَوَّالٍ كَانَ كَصِيَامِ الدَّهْرِ﴾ — صحيح مسلم ١١٦٤",
+                    "«مَنْ صَامَ رَمَضَانَ ثُمَّ أَتْبَعَهُ سِتًّا مِنْ شَوَّالٍ كَانَ كَصِيَامِ الدَّهْرِ» — صحيح مسلم ١١٦٤",
                     days = 6,
                 )
                 FastingRow(
                     "أيام التشريق",
                     "١١–١٣ ذي الحجة",
-                    "﴿أَيَّامُ التَّشْرِيقِ أَيَّامُ أَكْلٍ وَشُرْبٍ﴾ — صحيح مسلم ١١٤١",
+                    "«أَيَّامُ التَّشْرِيقِ أَيَّامُ أَكْلٍ وَشُرْبٍ» — صحيح مسلم ١١٤١",
                     days = 3, rite = true,
                 )
                 Spacer(Modifier.height(Space.xxl))

@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,11 +44,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,7 +71,7 @@ import java.util.Calendar
  *  - the MONTH LEDGER (every day's time) is a pull-up sheet, not a peer view;
  *  - "which prayer?" is a chip on the strip, not a settings prerequisite.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun CalendarScreen(
     state: AppState,
@@ -114,8 +116,6 @@ fun CalendarScreen(
     val cityToday = state.cityDate(now)
     // the swipe: the month follows the finger and turns at the end (in RTL,
     // dragging to the LEFT is the next month)
-    var swipe by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
     val window = remember(axis, year, month, d.hijriOffsetDays, cityToday) {
         app.miqat.core.CalendarWindows.build(
             context = axis,
@@ -129,17 +129,6 @@ fun CalendarScreen(
     // (they used to read the Gregorian anchor, and so described another month)
     val windowDays = remember(window) {
         window.days.map { Triple(it.gregorianYear, it.gregorianMonth, it.gregorianDay) }
-    }
-    fun stepYear(delta: Int) {
-        if (axis == app.miqat.core.CalendarContext.HIJRI) {
-            val a = app.miqat.core.CalendarWindows.anchorForHijriMonth(
-                window.spineYear + delta, window.spineMonth, d.hijriOffsetDays,
-            )
-            year = a.first
-            month = a.second
-        } else {
-            year += delta
-        }
     }
 
     // the step: a Hijri month in the Hijri context, a Gregorian month in the
@@ -160,14 +149,6 @@ fun CalendarScreen(
             if (month > 12) { month = 1; year++ }
         }
     }
-    val transitions = remember(state.city.zone, state.effectiveZoneId, year) {
-        DstInfo.transitionsInYear(
-            context,
-            zone = state.city.zone,
-            zoneId = state.effectiveZoneId,
-            year = year,
-        )
-    }
 
     Column(
         Modifier
@@ -175,27 +156,121 @@ fun CalendarScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Space.md),
     ) {
+        // THE HEAD — the screen names itself first (every peer tab does),
+        // then the month: one name, one year, one span. The other axis is a
+        // SPAN, never a bare name: a month that turns halfway through is
+        // never hidden behind a half-title.
         Text(
             "التقويم",
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontFamily = Kufi, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = Space.md).capText(22f, 1.35f),
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontFamily = Kufi, fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
             ),
             color = MaterialTheme.colorScheme.onBackground,
         )
-        Spacer(Modifier.height(Space.sm))
-
-        // THE SPINE — the calendar is organized around ONE axis (a true
-        // segmented control: the two segments share one visual container).
+        val monthNameAr = when (axis) {
+            app.miqat.core.CalendarContext.HIJRI ->
+                Hijri.MONTHS_AR[(window.spineMonth - 1).coerceIn(0, 11)]
+            else ->
+                app.miqat.core.MONTHS_AR_GREGORIAN[(window.spineMonth - 1).coerceIn(0, 11)]
+        }
+        // the turn: the span names the two months, this line names the DAY
+        // the new one begins (the grid itself carries only a 12dp rule)
+        val turnCell = window.days.firstOrNull { it.turnsHere && it.turnsToLabel.isNotEmpty() }
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // ONE control, not two chips: a bordered container holds both
-            // axes, and only the selected one is filled. (The comment used to
-            // claim this while the code drew two separate pills 4dp apart.)
+            // in RTL the LEFT arrow steps back; the arrows were swapped once
+            Box(
+                Modifier.size(48.dp)
+                    .neuSurface(24.dp, raised = true, depth = NeuDepth.SHALLOW)
+                    .neuClickable(label = "الشهر السابق") { stepMonth(-1) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowLeft, null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Column(
+                Modifier.weight(1f).padding(horizontal = Space.xs),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row {
+                    Text(
+                        app.miqat.core.NumFmt.digits(monthNameAr, fmt.ar),
+                        modifier = Modifier.alignByBaseline().capText(20f, 1.4f),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = Kufi,
+                            fontSize = 20.sp,
+                            lineHeight = 26.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        app.miqat.core.NumFmt.digits("${window.spineYear}", fmt.ar),
+                        modifier = Modifier.alignByBaseline().capText(15f, 1.4f),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = Kufi,
+                            fontSize = 15.sp,
+                            lineHeight = 20.sp,
+                            fontFeatureSettings = TabularFigures,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                // ONE 11sp line: the other axis' span, bidi-isolated (a date
+                // range inside an Arabic sentence) + the day it turns
+                Text(
+                    "\u2068" + app.miqat.core.NumFmt.digits(window.subtitleAr, fmt.ar) +
+                        (turnCell?.let {
+                            " · يبدأ " + it.turnsToLabel + " " + fmt.n(it.gregorianDay)
+                        } ?: "") + "\u2069",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+            Box(
+                Modifier.size(48.dp)
+                    .neuSurface(24.dp, raised = true, depth = NeuDepth.SHALLOW)
+                    .neuClickable(label = "الشهر التالي") { stepMonth(1) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(Space.sm))
+
+        // ONE recessed tray, TWO groups: the axis (which calendar) and the
+        // lens (what is being sought). They are the same kind of question
+        // asked of the same ledger, so they share one object above the board;
+        // the «العدسة» heading that used to separate them is gone.
+        val todayHijri = app.miqat.core.Hijri.at(
+            cityToday.first, cityToday.second, cityToday.third, d.hijriOffsetDays,
+        )
+        val onToday = when (axis) {
+            app.miqat.core.CalendarContext.HIJRI ->
+                window.spineYear == todayHijri.hYear && window.spineMonth == todayHijri.hMonth
+            else -> window.spineYear == cityToday.first && window.spineMonth == cityToday.second
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // the tray is 3dp taller than its 48dp band ON PURPOSE: the inner
+            // padding is real, and every chip keeps the platform's 48dp target
             Row(
                 Modifier
                     .weight(1f)
+                    .heightIn(min = 48.dp)
                     .neuSurface(Radius.chip, raised = false, depth = NeuDepth.SHALLOW)
                     .padding(3.dp),
             ) {
@@ -203,49 +278,28 @@ fun CalendarScreen(
                     app.miqat.core.CalendarContext.HIJRI,
                     app.miqat.core.CalendarContext.GREGORIAN,
                 ).forEach { c ->
-                    val selected = c == axis
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .then(
-                                if (selected) Modifier.neuSurface(
-                                    Radius.chip, raised = true, depth = NeuDepth.SHALLOW,
-                                ) else Modifier,
-                            )
-                            .neuClickable(label = "التقويم ${c.labelAr}") {
-                                axis = c
-                                state.updateDisplay(d.copy(calendarContext = c.name))
-                            },
-                        contentAlignment = Alignment.Center,
+                    SegChip(
+                        label = c.labelAr,
+                        selected = c == axis,
+                        a11y = "التقويم ${c.labelAr}",
                     ) {
-                        Text(
-                            c.labelAr,
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = Plex),
-                            color = if (selected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
+                        axis = c
+                        state.updateDisplay(d.copy(calendarContext = c.name))
                     }
                 }
-            }
-            // «اليوم» — always visible; the way back is one tap
-            val todayHijri = app.miqat.core.Hijri.at(
-                cityToday.first, cityToday.second, cityToday.third, d.hijriOffsetDays,
-            )
-            val onToday = when (axis) {
-                app.miqat.core.CalendarContext.HIJRI ->
-                    window.spineYear == todayHijri.hYear && window.spineMonth == todayHijri.hMonth
-                else -> window.spineYear == cityToday.first && window.spineMonth == cityToday.second
+                // 12dp between the groups: two questions, one tray
+                Spacer(Modifier.width(12.dp))
+                lenses.forEach { l ->
+                    SegChip(label = l, selected = l == lens, a11y = "العدسة $l") { lens = l }
+                }
             }
             Spacer(Modifier.width(Space.sm))
-            Text(
-                "اليوم",
-                style = MaterialTheme.typography.labelMedium,
-                color = if (onToday) MaterialTheme.colorScheme.onSurfaceVariant
-                else MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(Radius.chip))
+            // «اليوم» — always visible; the way back is one tap, and it is
+            // raised only when it would move something
+            Box(
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .neuSurface(Radius.chip, raised = !onToday, depth = NeuDepth.SHALLOW)
                     .neuClickable(label = "العودة إلى اليوم") {
                         if (axis == app.miqat.core.CalendarContext.HIJRI) {
                             val a = app.miqat.core.CalendarWindows.anchorForHijriMonth(
@@ -258,311 +312,103 @@ fun CalendarScreen(
                             year = anchor.first
                             month = anchor.second
                         }
-                    }
-                    // 16 + 16dp of type + 16 = a 48dp target, text centred
-                    .padding(horizontal = Space.md, vertical = 16.dp),
-            )
-        }
-        Spacer(Modifier.height(Space.sm))
-        // THE LENS — a carved segmented control, same idiom as the axis:
-        // acts are a way of looking at the same ledger, and the chosen lens
-        // decides which key the legend below teaches.
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        ) {
-            Text(
-                "العدسة",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.width(Space.sm))
-            Row(
-                Modifier
-                    .weight(1f)
-                    .neuSurface(Radius.chip, raised = false, depth = NeuDepth.SHALLOW)
-                    .padding(3.dp),
-            ) {
-                lenses.forEach { l ->
-                    val active = l == lens
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .then(
-                                if (active) Modifier.neuSurface(
-                                    Radius.chip, raised = true, depth = NeuDepth.SHALLOW,
-                                ) else Modifier,
-                            )
-                            .neuClickable(label = "العدسة $l") { lens = l },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            l,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (active) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(Space.sm))
-        // the header — the SPINE names itself; the other axis is a SPAN, so a
-        // month that turns halfway through is never hidden by a half-title
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // in RTL the RIGHT button is «previous» — the arrows were swapped
-            Box(
-                Modifier.size(48.dp)
-                    .neuSurface(24.dp, raised = false, depth = NeuDepth.SHALLOW)
-                    .neuClickable(label = "الشهر السابق") { stepMonth(-1) },
+                    },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowLeft, null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    app.miqat.core.NumFmt.digits(window.titleAr, fmt.ar),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    app.miqat.core.NumFmt.digits(window.subtitleAr, fmt.ar),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                // the calendar is tabular (Umm al-Qura), not a sighting
-                Text(
-                    app.miqat.core.IslamicDays.HIJRI_APPROX,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Box(
-                Modifier.size(48.dp)
-                    .neuSurface(24.dp, raised = false, depth = NeuDepth.SHALLOW)
-                    .neuClickable(label = "الشهر التالي") { stepMonth(1) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "اليوم",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (onToday) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = Space.sm),
                 )
             }
         }
 
-        Spacer(Modifier.height(Space.sm))
+        // the FACT line — always present, never a placeholder: what this
+        // month holds, under whichever lens is on («· مطابق» was noise)
+        val fastN = window.days.count { it.isFast }
+        val occN = window.days.count {
+            it.isRite || it.occasion != app.miqat.core.DayOccasion.NONE
+        }
+        val factLine = when {
+            lens == "الكل" ->
+                "${fmt.n(window.days.size)} يوماً · ${fmt.n(fastN)} صيام · " +
+                    "${fmt.n(occN)} مناسبة"
+            lens == "صيام" -> when {
+                fastN == 0 -> "لا صيام هذا الشهر"
+                fastN in 3..10 -> "${fmt.n(fastN)} أيام صيام هذا الشهر"
+                fastN == 2 -> "يومان صيام هذا الشهر"
+                fastN == 1 -> "يوم صيام واحد هذا الشهر"
+                else -> "${fmt.n(fastN)} يوم صيام هذا الشهر"
+            }
+            else -> when {
+                occN == 0 -> "لا مناسبات هذا الشهر"
+                occN in 3..10 -> "${fmt.n(occN)} أيام مناسبات هذا الشهر"
+                occN == 2 -> "مناسبتان هذا الشهر"
+                occN == 1 -> "مناسبة واحدة هذا الشهر"
+                else -> "${fmt.n(occN)} يوم مناسبة هذا الشهر"
+            }
+        }
+        Text(
+            factLine,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.padding(vertical = Space.xs),
+        )
         // THE MONTH BOARD: the grid is carved into the page as one object,
         // so the calendar is not a flat sheet of numbers with a screen behind.
+        // No column rules and no week dividers: the cells are separated by one
+        // 3dp gap (GRID_GAP), and the weekday header is the FIRST row of the
+        // same seven columns with that same gap.
         Column(
             Modifier
                 .fillMaxWidth()
                 .neuSurface(Radius.panel, raised = false, depth = NeuDepth.SHALLOW)
                 .clip(RoundedCornerShape(Radius.panel))
-                .padding(Space.sm),
+                .padding(BOARD_PAD),
+            verticalArrangement = Arrangement.spacedBy(GRID_GAP),
         ) {
-        Row(Modifier.fillMaxWidth()) {
-            ARABIC_WEEKDAYS.forEach { day ->
-                Text(
-                    day,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-        Spacer(Modifier.height(Space.xs))
-
-        // the month grid — the spine's days, with the turn marked
-        val all = List<app.miqat.core.CalendarCell?>(window.leadBlanks) { null } + window.days
-        Column(
-            Modifier
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onHorizontalDrag = { change, amount ->
-                            change.consume()
-                            swipe += amount
-                        },
-                        onDragEnd = {
-                            val w = size.width.toFloat()
-                            if (kotlin.math.abs(swipe) > w * 0.3f) {
-                                // RTL: dragging LEFT is the NEXT month
-                                stepMonth(if (swipe < 0f) 1 else -1)
-                            }
-                            swipeScope.launch {
-                                val from = swipe
-                                androidx.compose.animation.core.animate(
-                                    initialValue = from,
-                                    targetValue = 0f,
-                                    animationSpec = androidx.compose.animation.core.spring(
-                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-                                stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
-                            ),
-                                ) { value, _ -> swipe = value }
-                            }
-                        },
-                        onDragCancel = {
-                            swipeScope.launch {
-                                val from = swipe
-                                androidx.compose.animation.core.animate(
-                                    initialValue = from,
-                                    targetValue = 0f,
-                                    animationSpec = androidx.compose.animation.core.spring(
-                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-                                stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
-                            ),
-                                ) { value, _ -> swipe = value }
-                            }
-                        },
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(GRID_GAP),
+            ) {
+                FULL_WEEKDAYS.forEach { day ->
+                    Text(
+                        day,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                .graphicsLayer {
-                    // the grid follows the finger; the month turns at the end
-                    translationX = swipe
-                    alpha = 1f - (kotlin.math.abs(swipe) / (size.width * 0.45f)).coerceAtMost(0.45f)
-                },
-        ) {
-        val weeks = all.chunked(7)
-        weeks.forEachIndexed { wi, week ->
-            Row(Modifier.fillMaxWidth()) {
-                week.forEach { cell ->
-                    Box(Modifier.weight(1f)) {
-                        if (cell == null) {
-                            Box(Modifier.size(58.dp))
-                        } else {
-                            DayCell(
-                                cell = cell,
-                                primaryHijri = axis == app.miqat.core.CalendarContext.HIJRI,
-                                emphasiseActs = false,
-                                showPrimary = if (axis == app.miqat.core.CalendarContext.HIJRI)
-                                    d.calendarShowHijri else d.calendarShowGregorian,
-                                showSecondary = if (axis == app.miqat.core.CalendarContext.HIJRI)
-                                    d.calendarShowGregorian else d.calendarShowHijri,
-                                showEvents = d.calendarShowEvents,
-                                lens = lens,
-                                fmt = fmt,
-                                onClick = {
-                                    onOpenDay(cell.gregorianYear, cell.gregorianMonth, cell.gregorianDay)
-                                },
-                            )
-                        }
-                    }
-                }
-                repeat(7 - week.size) { Box(Modifier.weight(1f)) }
             }
-            // a week is a ledger line, not a card: one engraved separator
-            if (wi != weeks.lastIndex) {
-                androidx.compose.material3.HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                )
-            }
-        }
-        }
+            MonthGrid(
+                all = List<app.miqat.core.CalendarCell?>(window.leadBlanks) { null } + window.days,
+                axis = axis,
+                showHijri = d.calendarShowHijri,
+                showGregorian = d.calendarShowGregorian,
+                showEvents = d.calendarShowEvents,
+                fmt = fmt,
+                onOpenDay = onOpenDay,
+                onStepMonth = ::stepMonth,
+                lens = lens,
+            )
         } // month board
+        // the calendar is tabular (Umm al-Qura), not a sighting
+        Text(
+            app.miqat.core.IslamicDays.HIJRI_APPROX,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Space.md, vertical = 2.dp),
+        )
 
-        // the LEGEND is the KEY for the chosen lens: it teaches exactly the
-        // marks that lens puts on the grid (the old legend taught a colour
-        // code the grid never had).
-        if (d.calendarShowEvents) Row(
-            Modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = Space.sm),
-            horizontalArrangement = Arrangement.spacedBy(Space.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            when (lens) {
-                "صيام" -> {
-                    LegendMark("نفل") {
-                        Box(
-                            Modifier.width(10.dp).height(5.dp)
-                                .border(1.dp, MaterialTheme.colorScheme.secondary, RoundedCornerShape(0.dp)),
-                        )
-                    }
-                    LegendMark("سنّة") {
-                        Box(
-                            Modifier.width(14.dp).height(6.dp)
-                                .clip(RoundedCornerShape(1.dp))
-                                .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f))
-                                .border(1.dp, MaterialTheme.colorScheme.secondary, RoundedCornerShape(1.dp)),
-                        )
-                    }
-                    LegendMark("عرفة") {
-                        Box(
-                            Modifier.width(16.dp).height(6.dp)
-                                .border(2.dp, MaterialTheme.colorScheme.secondary, RoundedCornerShape(1.dp)),
-                        )
-                    }
-                    LegendMark("رمضان") {
-                        Box(
-                            Modifier.width(20.dp).height(6.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(MaterialTheme.colorScheme.secondary),
-                        )
-                    }
-                }
+        // the KEY: the chosen lens above decides which family of marks the
+        // legend teaches, but the legend always teaches the WHOLE family.
+        CalendarLegend(showEvents = d.calendarShowEvents)
 
-                "مناسبات" -> {
-                    LegendMark("عرفة") {
-                        Box(
-                            Modifier.size(8.dp)
-                                .graphicsLayer { rotationZ = 45f }
-                                .background(MaterialTheme.colorScheme.onTertiaryContainer),
-                        )
-                    }
-                    LegendMark("عيد") {
-                        Box(
-                            Modifier.width(6.dp).height(10.dp)
-                                .clip(RoundedCornerShape(3.dp, 3.dp, 0.dp, 0.dp))
-                                .background(MaterialTheme.colorScheme.onTertiaryContainer),
-                        )
-                    }
-                    LegendMark("حج") {
-                        Box(
-                            Modifier.width(6.dp).height(10.dp)
-                                .clip(RoundedCornerShape(3.dp, 3.dp, 0.dp, 0.dp))
-                                .border(
-                                    1.dp, MaterialTheme.colorScheme.onTertiaryContainer,
-                                    RoundedCornerShape(3.dp, 3.dp, 0.dp, 0.dp),
-                                ),
-                        )
-                    }
-                }
-
-                else -> {
-                    LegendMark("صيام") {
-                        Box(
-                            Modifier.width(12.dp).height(6.dp)
-                                .border(1.dp, MaterialTheme.colorScheme.secondary, RoundedCornerShape(0.dp)),
-                        )
-                    }
-                    LegendMark("مناسبة") {
-                        Box(
-                            Modifier.size(8.dp)
-                                .graphicsLayer { rotationZ = 45f }
-                                .background(MaterialTheme.colorScheme.onTertiaryContainer),
-                        )
-                    }
-                    LegendMark("اليوم") {
-                        Box(
-                            Modifier.size(14.dp).neuSurface(4.dp, raised = false, depth = NeuDepth.SHALLOW),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                "١",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                }
-            }
-        }
         // «أقرب موعد ميقات» — one line, from the ONE proximity model; tapping
         // it opens that prayer's own detail (no new screen, no second clock)
         val nearToday = app.miqat.core.Dates.nextDay(
@@ -577,10 +423,6 @@ fun CalendarScreen(
             nearLine, (state.cityHourOfDay(now) * 60).toInt(),
         )
         if (nearest != null) {
-            val line = app.miqat.core.Proximity.timerLine(
-                app.miqat.core.TimerKind.PRAYER_REMAINING,
-                nearest.signedMin * 60L, nearest.slot.labelAr,
-            )
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -605,7 +447,7 @@ fun CalendarScreen(
                 )
                 Text(
                     if (nearest.dayLabelAr != null) "${nearest.dayLabelAr} ${fmt.hhmm(nearest.clockMin)}"
-                    else fmt.duration(nearest.signedMin),
+                    else "\u2067" + fmt.duration(nearest.signedMin) + "\u2069",
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontFamily = Kufi, fontFeatureSettings = TabularFigures,
                     ),
@@ -635,7 +477,7 @@ fun CalendarScreen(
         }
 
         Spacer(Modifier.height(Space.sm))
-        Row(
+        if (d.calendarShowTable) Row(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
@@ -707,16 +549,65 @@ fun CalendarScreen(
 }
 
 /**
- * The month cell: ONE Hijri number, the Gregorian small, and the three-slot
- * sigil strip — fast (a bar), event (a lozenge), rite (a pin). The slots are
- * always reserved, so the grid never jumps.
+ * THE BOARD'S GRAMMAR (2026-12-11 review):
+ *  - a cell is INK: the spine's numeral 16sp Kufi semibold, the other axis
+ *    10sp, and the sigil strip (fast cut + occasion shape) — no rim;
+ *  - depth is used once in the whole grid, on TODAY's plate;
+ *  - the turn is a MARK (a 12dp rule), never a tint or a placard: the span
+ *    line in the header names the two months and the day the new one starts.
  */
+
+/** Saturday-first, the same order as the grid columns (RTL starts at the right). */
+private val FULL_WEEKDAYS = listOf("السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة")
+
 /**
- * The cell: TWO numbers (the spine's is the big one), the sigil strip, and —
- * where the other axis turns — a gold hairline and the placard naming the new
- * month. The turn is a MARK, never a tint: a tint would turn the calendar
- * into a two-tone board (the design council, 2026-11-11).
+ * THE GRID'S ONE GEOMETRY: seven columns, one 3dp gap — the column gap, the
+ * row gap and the gap under the weekday header are the SAME value, defined
+ * once, so the header can never drift off its columns again.
  */
+private val GRID_GAP = 3.dp
+
+/** The board's inner padding (the carved rim needs 6dp to sit around it). */
+private val BOARD_PAD = 6.dp
+
+/**
+ * One segment of the shared tray: a raised chip when selected (primary ink,
+ * semibold), bare ink when not. A RowScope extension because the weight that
+ * divides the tray is the row's, not the chip's.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.SegChip(
+    label: String,
+    selected: Boolean,
+    a11y: String,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .weight(1f)
+            .heightIn(min = 48.dp)
+            .then(
+                if (selected) Modifier.neuSurface(
+                    Radius.chip, raised = true, depth = NeuDepth.SHALLOW,
+                ) else Modifier,
+            )
+            .semantics { this.selected = selected }
+            .neuClickable(label = a11y, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = Plex,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            color = if (selected) scheme.primary else scheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
+    }
+}
 
 /** One legend entry: the same mark the cell draws, then its name. */
 @Composable
@@ -733,4 +624,183 @@ private fun LegendMark(label: String, mark: @Composable () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/**
+ * The legend. Its own composable so [CalendarScreen] stays under the dex
+ * verifier's method limits on old devices (API 27 rejected the monolith with
+ * a VerifyError) and so the key has one owner.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun CalendarLegend(showEvents: Boolean) {
+    // the LEGEND is the KEY: it renders the SAME sigil composables as the
+        // cells and teaches the WHOLE family (4 fast cuts, 4 occasions, today,
+        // the turn), not whichever subset a lens happened to select.
+        if (!showEvents) {
+            Text(
+                "العلامات مخفية — تُظهر من الإعدادات ← المؤشرات والعرض",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Space.md, vertical = Space.sm),
+            )
+        } else {
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.md),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text("الصيام", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                LegendMark("نفل") { FastSigil(app.miqat.core.IslamicDays.FastDay.MON_THU, 1f) }
+                LegendMark("سنّة") { FastSigil(app.miqat.core.IslamicDays.FastDay.WHITE, 1f) }
+                LegendMark("عرفة") { FastSigil(app.miqat.core.IslamicDays.FastDay.ARAFAH, 1f) }
+                LegendMark("رمضان") { FastSigil(app.miqat.core.IslamicDays.FastDay.RAMADAN, 1f) }
+            }
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.md),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text("المناسبات", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                LegendMark("عرفة") { OccasionSigil(app.miqat.core.DayOccasion.ARAFAH, 1f) }
+                LegendMark("عيد") { OccasionSigil(app.miqat.core.DayOccasion.EID, 1f) }
+                LegendMark("حج") { OccasionSigil(app.miqat.core.DayOccasion.HAJJ_RITE, 1f) }
+                LegendMark("غد رمضان") { OccasionSigil(app.miqat.core.DayOccasion.EVE_RAMADAN, 1f) }
+                LegendMark("اليوم") {
+                    // the SAME object the grid draws: one raised plate and the
+                    // ember tab on the reading edge — never a tinted socket
+                    Box(
+                        Modifier.width(20.dp).height(13.dp)
+                            .neuSurface(Radius.control, raised = true, depth = NeuDepth.SHALLOW),
+                    ) {
+                        Box(
+                            Modifier.align(Alignment.BottomCenter)
+                                .padding(bottom = 2.dp)
+                                .width(7.dp).height(2.dp)
+                                .clip(RoundedCornerShape(1.dp))
+                                .background(MaterialTheme.colorScheme.tertiary),
+                        )
+                    }
+                }
+                LegendMark("تحوّل") {
+                    Box(
+                        Modifier.width(12.dp).height(2.dp)
+                            .clip(RoundedCornerShape(1.dp))
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                }
+            }
+        }
+
+}
+
+/**
+ * The month board + grid, extracted from [CalendarScreen]: on API 27 the
+ * dex verifier rejected the monolithic composable (VerifyError), and a
+ * separate function is the general cure, not a device-specific tweak.
+ */
+@Composable
+private fun MonthGrid(
+    all: List<app.miqat.core.CalendarCell?>,
+    axis: app.miqat.core.CalendarContext,
+    showHijri: Boolean,
+    showGregorian: Boolean,
+    showEvents: Boolean,
+    fmt: Fmt,
+    onOpenDay: (Int, Int, Int) -> Unit,
+    onStepMonth: (Int) -> Unit,
+    lens: String,
+) {
+    var swipe by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
+    // the gesture lambda must always call the LATEST step, not the first one
+    val step by androidx.compose.runtime.rememberUpdatedState(onStepMonth)
+        Column(
+            Modifier
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { change, amount ->
+                            change.consume()
+                            swipe += amount
+                        },
+                        onDragEnd = {
+                            val w = size.width.toFloat()
+                            if (kotlin.math.abs(swipe) > w * 0.3f) {
+                                // RTL: dragging LEFT is the NEXT month
+                                step(if (swipe < 0f) 1 else -1)
+                            }
+                            swipeScope.launch {
+                                val from = swipe
+                                androidx.compose.animation.core.animate(
+                                    initialValue = from,
+                                    targetValue = 0f,
+                                    animationSpec = androidx.compose.animation.core.spring(
+                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                                stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
+                            ),
+                                ) { value, _ -> swipe = value }
+                            }
+                        },
+                        onDragCancel = {
+                            swipeScope.launch {
+                                val from = swipe
+                                androidx.compose.animation.core.animate(
+                                    initialValue = from,
+                                    targetValue = 0f,
+                                    animationSpec = androidx.compose.animation.core.spring(
+                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                                stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
+                            ),
+                                ) { value, _ -> swipe = value }
+                            }
+                        },
+                    )
+                }
+                .graphicsLayer {
+                    // the grid follows the finger; the month turns at the end
+                    translationX = swipe
+                    alpha = 1f - (kotlin.math.abs(swipe) / (size.width * 0.45f)).coerceAtMost(0.45f)
+                },
+            verticalArrangement = Arrangement.spacedBy(GRID_GAP),
+        ) {
+        // ALWAYS SIX ROWS: 42 slots (lead blanks + up to 31 days), the surplus
+        // silent. Five-row months used to shrink the board and the whole screen
+        // jumped when you stepped to a six-row one.
+        val slots = ArrayList<app.miqat.core.CalendarCell?>(42)
+        slots.addAll(all.take(42))
+        while (slots.size < 42) slots.add(null)
+        slots.chunked(7).forEach { week ->
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(GRID_GAP),
+            ) {
+                week.forEach { cell ->
+                    Box(Modifier.weight(1f)) {
+                        if (cell == null) {
+                            // a placeholder is SILENT: no mark, no rim, and the
+                            // same height as a day, so no row is shallower
+                            Box(Modifier.fillMaxWidth().heightIn(min = CellMinHeight))
+                        } else {
+                            DayCell(
+                                cell = cell,
+                                primaryHijri = axis == app.miqat.core.CalendarContext.HIJRI,
+                                showPrimary = if (axis == app.miqat.core.CalendarContext.HIJRI)
+                                    showHijri else showGregorian,
+                                showSecondary = if (axis == app.miqat.core.CalendarContext.HIJRI)
+                                    showGregorian else showHijri,
+                                showEvents = showEvents,
+                                lens = lens,
+                                fmt = fmt,
+                                onClick = {
+                                    onOpenDay(cell.gregorianYear, cell.gregorianMonth, cell.gregorianDay)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        }
 }

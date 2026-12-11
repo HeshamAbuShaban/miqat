@@ -1,0 +1,69 @@
+name: verify-release
+
+# A perfect copy of the app, with the changelog and the notes that matter.
+# Every push to main and every manual run produces one downloadable bundle:
+#   miqat-bundle/
+#     miqat-debug.apk
+#     CHANGELOG.md
+#     ROADMAP.md
+#     README.md
+#     DESIGN.md
+#     NOTES.md        (what this build contains + how it was verified)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  verify-and-bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Build and unit tests
+        run: gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon
+
+      - name: Verification gates
+        run: |
+          python3 -I tools/verify_engine.py
+          python3 -I tools/verify_tz.py
+          python3 -I tools/verify_contrast.py
+          python3 -I tools/verify_regressions.py
+          bash tools/check_docs.sh
+
+      - name: Assemble the bundle (apk + changelog + notes)
+        run: |
+          mkdir -p bundle/miqat-bundle
+          cp app/build/outputs/apk/debug/app-debug.apk bundle/miqat-bundle/miqat-debug.apk
+          cp CHANGELOG.md ROADMAP.md README.md DESIGN.md bundle/miqat-bundle/
+          {
+            echo "# Miqat build notes"
+            echo
+            echo "- commit: ${GITHUB_SHA}"
+            echo "- ref: ${GITHUB_REF_NAME}"
+            echo "- built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo
+            echo "## Verified in CI"
+            echo "- unit tests (:app:testDebugUnitTest)"
+            echo "- engine parity, timezone convention, WCAG AA contrast, 11 regression gates, docs freshness"
+            echo
+            echo "## This build"
+            sed -n '1,60p' CHANGELOG.md
+          } > bundle/miqat-bundle/NOTES.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: miqat-bundle
+          path: bundle/miqat-bundle
+          if-no-files-found: error

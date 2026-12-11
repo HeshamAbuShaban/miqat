@@ -201,13 +201,25 @@ object AlarmScheduler {
             }
         }
 
-        // --- cancel previous, then set ---
-        val pending = PendingIntent.getBroadcast(
-            app, REQUEST_CANCEL,
-            Intent(app, AlarmReceiver::class.java).setAction(ACTION_ALARM + ".CANCEL"),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        am.cancel(pending)
+        // --- CANCEL-AND-REBUILD ---
+        // Android keeps an alarm until the SAME PendingIntent is cancelled;
+        // leaving a key out of the new specs does not disarm it. The old code
+        // cancelled a key that was never scheduled, so switching a kind (or a
+        // prayer, or the iqama) off could still leave its alarm armed.
+        for (kind in NotifyKind.entries) {
+            for (slot in -10..9) {
+                val stale = PendingIntent.getBroadcast(
+                    app,
+                    REQUEST_BASE + kind.ordinal * 10 + (slot + 1),
+                    Intent(app, AlarmReceiver::class.java).setAction(ACTION_ALARM),
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+                )
+                if (stale != null) {
+                    am.cancel(stale)
+                    stale.cancel()
+                }
+            }
+        }
 
         // quiet hours: the alarm still fires, but the notification stays silent
         val quiet = prefs.quietFromMinute >= 0
@@ -218,7 +230,6 @@ object AlarmScheduler {
         Log.i(TAG, "scheduled ${specs.size} alarms (exact=$canExact)")
     }
 
-    private const val REQUEST_CANCEL = 9000
     private const val REQUEST_BASE = 9100
 
     /** Does the user want a nudge about this Islamic day? */

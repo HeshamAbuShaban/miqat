@@ -133,15 +133,15 @@ internal fun PrayerStrip(
                 val p = Offset(x(i), y(v))
                 if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
             }
-            drawPath(path, scheme.primary, style = Stroke(width = 2.5f, cap = StrokeCap.Round))
+            drawPath(path, scheme.primary, style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round))
             // the first and the last, marked
-            drawCircle(scheme.primary, 4f, Offset(x(0), y(points.first())))
-            drawCircle(scheme.tertiary, 4f, Offset(x(points.lastIndex), y(points.last())))
+            drawCircle(scheme.primary, 3.dp.toPx(), Offset(x(0), y(points.first())))
+            drawCircle(scheme.tertiary, 3.dp.toPx(), Offset(x(points.lastIndex), y(points.last())))
         }
         Spacer(Modifier.height(Space.xs))
         Text(
             "أوّل الشهر ${fmt.hhmm(points.first().toInt())} — آخر الشهر ${fmt.hhmm(points.last().toInt())} " +
-                "(الفرق ${fmt.n(max - min)} دقيقة) — اضغط لعرض السنة",
+                "(الفرق ${fmt.n(max - min)} دقيقة) — النقطة النحاسية أوّل الشهر والفيروزية آخره · اضغط لعرض السنة",
             style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant,
         )

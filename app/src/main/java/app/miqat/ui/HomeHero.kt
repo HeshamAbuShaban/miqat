@@ -60,7 +60,6 @@ internal fun HomeHero(
     times: app.miqat.core.LocalPrayerTimes,
     tomorrowFajr: Double,
     nowState: State<Long>,
-    cityLabel: String,
     onOpenTimes: () -> Unit = {},
 ) {
     // Only this leaf reads the 1 Hz clock; the rest of Home stays minute-based.
@@ -129,13 +128,18 @@ internal fun HomeHero(
         withStyle(SpanStyle(color = ink2)) { append(value) }
     }
 
+    // the clock since the adhan is always part of the hero, in every phase
+    fun sinceAdhan(): AnnotatedString? =
+        if (timers.currentPrayer != null) pair("منذ الأذان ", fmt.hms(timers.sinceSeconds))
+        else null
+
     when (phase) {
         IqamaPhase.PENDING -> {
             ink = inkOf(urgencyOf(timers.iqamaSeconds))
             name = timers.iqamaPrayer ?: timers.currentPrayer ?: "الصلاة"
             seconds = timers.iqamaSeconds
             eyebrow = "الإقامة القادمة"
-            sub = pair("منذ الأذان ", fmt.hms(timers.sinceSeconds))
+            sub = sinceAdhan() ?: pair("إلى الإقامة ", fmt.hms(timers.iqamaSeconds))
         }
 
         IqamaPhase.SINCE -> {
@@ -144,9 +148,11 @@ internal fun HomeHero(
             seconds = timers.remainingSeconds
             eyebrow = "الصلاة القادمة"
             sub = buildAnnotatedString {
-                append(pair("منذ الأذان ", fmt.hms(timers.sinceSeconds)))
-                append("   ")
-                append(pair("منذ الإقامة ", fmt.hms(sinceIqamaSeconds)))
+                sinceAdhan()?.let { append(it) }
+                if (sinceIqamaSeconds > 0) {
+                    if (length > 0) append(" · ")
+                    append(pair("منذ الإقامة ", fmt.hms(sinceIqamaSeconds)))
+                }
             }
         }
 
@@ -163,7 +169,10 @@ internal fun HomeHero(
                 }
             sub = buildAnnotatedString {
                 withStyle(SpanStyle(color = ink2)) { append(appointment) }
-                withStyle(SpanStyle(color = dim)) { append(" · $cityLabel") }
+                sinceAdhan()?.let {
+                    append(" · ")
+                    append(it)
+                }
             }
         }
     }
@@ -190,6 +199,7 @@ internal fun HomeHero(
                 fontFamily = Plex, fontSize = 11.sp, lineHeight = 16.sp,
             ),
             color = dim,
+            maxLines = 1,
         )
         Spacer(Modifier.height(4.dp))
         Text(
@@ -225,6 +235,8 @@ internal fun HomeHero(
         }
         Text(
             time,
+            // Kufi's line box can be ~2x its em; cap it to the intended line
+            modifier = Modifier.capText(58f),
             style = MaterialTheme.typography.displayLarge.copy(
                 fontFamily = Kufi, fontWeight = FontWeight.Bold, fontSize = 58.sp,
                 lineHeight = 58.sp,

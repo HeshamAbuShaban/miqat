@@ -45,15 +45,13 @@ class TimesGapsTest {
         assertEquals(minuteOf(day.isha) - minuteOf(day.maghrib), g[Moments.MAGHRIB])
     }
 
-    @Test fun `the old full-timeline gapping really had sunnah markers on prayer minutes`() {
-        // the regression we removed: five sunnah markers sit ON prayers
+    @Test fun `sunnah windows start after their prayer, never on it`() {
+        // the defect this guards: القيلولة began at the Dhuhr adhan and النوم at
+        // the Isha adhan, i.e. the app invited sleep AT the prayer.
         val full = Moments.timeline(day, h(4, 51), labels, minuteOf)
-        val prayerMinutes = full.filter { it.category == MomentCategory.PRAYER }
-            .map { it.minute }.toSet()
-        val collisions = full.filter {
-            it.category == MomentCategory.SUNNAH && it.minute in prayerMinutes
-        }
-        assertTrue("the old defect must be real, not imagined", collisions.isNotEmpty())
-        assertTrue(collisions.map { it.kind }.contains(Moments.SLEEP_START))
+        fun minute(kind: String) = full.first { it.kind == kind }.minute
+        assertTrue(minute(Moments.SLEEP_START) > minuteOf(day.isha))
+        assertTrue(minute(Moments.QAYLULA_START) > minuteOf(day.dhuhr))
+        assertTrue(minute(Moments.EVENING_READ) > minuteOf(day.maghrib))
     }
 }

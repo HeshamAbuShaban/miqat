@@ -233,7 +233,18 @@ object CalendarWindows {
                 ),
             )
         }
-        val lead = cells.firstOrNull()?.weekday ?: 0
+        // trim any cell that the ICU start put outside the month: the grid
+        // must not show «٢٩ جمادى الآخرة» under a «رجب» title (it did)
+        while (cells.isNotEmpty() && (cells.first().hijriMonth != hMonth)) cells.removeAt(0)
+        while (cells.isNotEmpty() && (cells.last().hijriMonth != hMonth)) cells.removeAt(cells.lastIndex)
+        // Saturday-first column index, the SAME math as the Gregorian window
+        // (a raw weekday here shifted the Hijri grid one column against its
+        // own header: Thursday was drawn under Friday)
+        val lead = cells.firstOrNull()?.let { c ->
+            Calendar.getInstance().apply {
+                clear(); set(c.gregorianYear, c.gregorianMonth - 1, c.gregorianDay)
+            }.get(Calendar.DAY_OF_WEEK) % 7
+        } ?: 0
         return CalendarWindow(
             context = CalendarContext.HIJRI,
             days = cells,
@@ -271,7 +282,7 @@ object CalendarWindows {
             hijriDay = hd,
             // the weekday as the grid counts it (0 = Saturday, the first
             // column in RTL) — and the same value the fasting rules test
-            weekday = if (weekday == Calendar.SATURDAY) 7 else weekday - 1,
+            weekday = weekday, // Calendar convention: 1=Sunday … 7=Saturday
             isFast = IslamicDays.fastKind(hijri).fasts,
             fastKind = IslamicDays.fastKind(hijri),
             isRite = hajjRiteOf(hijri) != null ||

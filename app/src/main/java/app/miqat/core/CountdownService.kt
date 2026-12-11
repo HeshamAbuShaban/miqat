@@ -34,6 +34,19 @@ class CountdownService : android.app.Service() {
     }
 
     private var wakeLock: android.os.PowerManager.WakeLock? = null
+    // ONE chain. It used to create a new Handler + runnable on every start,
+    // and nothing ever removed them: toggling the countdown accumulated
+    // independent loops that kept re-posting the notification after "stop".
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var running = false
+    private val tick = object : Runnable {
+        override fun run() {
+            if (!running) return
+            getSystemService(NotificationManager::class.java)
+                .notify(NOTIFICATION_ID, buildNotification())
+            handler.postDelayed(this, TimeUnit.MINUTES.toMillis(1))
+        }
+    }
 
     override fun onBind(intent: Intent?): android.os.IBinder? = null
 
@@ -56,25 +69,20 @@ class CountdownService : android.app.Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                running = false
+                handler.removeCallbacks(tick)
+                getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+                stopForeground(true)
                 stopSelf()
                 return START_NOT_STICKY
             }
         }
         startForeground(NOTIFICATION_ID, buildNotification())
-        scheduleNext()
+        if (!running) {
+            running = true
+            handler.postDelayed(tick, TimeUnit.MINUTES.toMillis(1))
+        }
         return START_STICKY
-    }
-
-    /** The live countdown, recomputed every minute. */
-    private fun scheduleNext() {
-        val handler = android.os.Handler(android.os.Looper.getMainLooper())
-        handler.postDelayed(object : Runnable {
-            override fun run() {
-                val nm = getSystemService(NotificationManager::class.java)
-                nm.notify(NOTIFICATION_ID, buildNotification())
-                scheduleNext()
-            }
-        }, TimeUnit.MINUTES.toMillis(1))
     }
 
     private fun buildNotification(): Notification {
@@ -132,6 +140,8 @@ class CountdownService : android.app.Service() {
     }
 
     override fun onDestroy() {
+        running = false
+        handler.removeCallbacks(tick)
         wakeLock?.let { if (it.isHeld) it.release() }
         super.onDestroy()
     }

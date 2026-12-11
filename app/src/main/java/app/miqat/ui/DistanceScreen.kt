@@ -28,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.withStyle
 import app.miqat.core.Moment
 import app.miqat.core.Moments
 
@@ -68,13 +70,14 @@ fun DistanceScreen(state: AppState, fmt: Fmt, onBack: () -> Unit) {
                 val away = kotlin.math.abs(signed)
                 val hours = away / 60
                 val minutes = away % 60
+                // warm = ahead of you, cold = behind you (the app's one
+                // colour logic: brass is ours, dim is quiet)
+                val warm = if (after) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .background(
-                            MaterialTheme.colorScheme.surfaceVariant,
-                            RoundedCornerShape(Radius.panel),
-                        )
+                        .neuSurface(Radius.panel, raised = false, depth = NeuDepth.SHALLOW)
                         .padding(Space.lg),
                 ) {
                     Text(
@@ -83,11 +86,22 @@ fun DistanceScreen(state: AppState, fmt: Fmt, onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(Space.xs))
+                    // hours and minutes are different columns: the hour is
+                    // loud, the minute is padded and quieter, never "1:5"
                     Text(
-                        "${fmt.n(hours)}:${fmt.n(minutes)}",
-                        style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = TabularFigures),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        buildHourMinute(fmt, hours, minutes),
+                        style = MaterialTheme.typography.displayMedium.copy(
+                            fontFamily = Kufi,
+                            fontFeatureSettings = TabularFigures,
+                            color = warm,
+                        ),
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                        Text("ساعة", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("دقيقة", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Text(
                         "${if (after) "حتى" else "من"} ${moment.labelAr} — ${fmt.hhmm(moment.minuteOfDay)}",
                         style = MaterialTheme.typography.bodyMedium,
@@ -106,6 +120,16 @@ fun DistanceScreen(state: AppState, fmt: Fmt, onBack: () -> Unit) {
         }
     }
 }
+
+/** «١:٠٥» with the hour loud and the minute padded and quieter. */
+private fun buildHourMinute(fmt: Fmt, hours: Int, minutes: Int) =
+    androidx.compose.ui.text.buildAnnotatedString {
+        withStyle(androidx.compose.ui.text.SpanStyle(fontSize = 45.sp)) { append(fmt.n(hours)) }
+        withStyle(androidx.compose.ui.text.SpanStyle(fontSize = 26.sp)) {
+            append(":")
+            append(("%02d").format(minutes))
+        }
+    }
 
 @Composable
 private fun MomentRow(
@@ -150,11 +174,15 @@ private fun MomentRow(
             )
             Spacer(Modifier.width(Space.md))
             Text(
-                if (delta < 0) "منذ ${fmt.n(away / 60)}:${fmt.n(away % 60)}"
-                else "بقي ${fmt.n(away / 60)}:${fmt.n(away % 60)}",
+                if (delta < 0) "منذ ${fmt.n(away / 60)}:${"%02d".format(away % 60)}"
+                else "بقي ${fmt.n(away / 60)}:${"%02d".format(away % 60)}",
                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TabularFigures),
-                color = if (selected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = when {
+                    // warm when it is ahead, cold when it has passed
+                    delta >= 0 -> MaterialTheme.colorScheme.primary
+                    selected -> MaterialTheme.colorScheme.onSurface
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
             )
         }
     }

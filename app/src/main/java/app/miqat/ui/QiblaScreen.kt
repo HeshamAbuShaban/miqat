@@ -115,13 +115,22 @@ fun QiblaScreen(
                     .weight(1f),
                 contentAlignment = Alignment.Center,
             ) {
-                CompassRose(
-                    qiblaBearing = bearing,
-                    heading = heading,
-                    aligned = aligned,
-                    sensorAvailable = available,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                // fit the AVAILABLE space, not just the width: on a short
+                // phone the rose was a full-width square that pushed the
+                // numbers and the notice off the screen
+                androidx.compose.foundation.layout.BoxWithConstraints(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val side = minOf(maxWidth, maxHeight)
+                    CompassRose(
+                        qiblaBearing = bearing,
+                        heading = heading,
+                        aligned = aligned,
+                        sensorAvailable = available,
+                        modifier = Modifier.size(side),
+                    )
+                }
             }
 
             // the numbers, now MEANINGFUL because the needle above points

@@ -99,28 +99,40 @@ fun HomeScreen(
 
         // 1 — the identity: the place and the day
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // two balanced columns, like the mockup header: place on the
+            // start side, date on the end side. Each line ellipsizes instead
+            // of pushing the other column out on a big font or a narrow phone.
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                 Text(
                     cityLabel,
                     style = MaterialTheme.typography.titleMedium,
                     color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
                 if (state.usingGps) {
                     Text(
                         "من نظام الموقع",
                         style = MaterialTheme.typography.labelSmall,
                         color = brass,
+                        maxLines = 1,
                     )
                 }
+            }
+            Column(horizontalAlignment = Alignment.End) {
                 Text(
                     Hijri.label(Hijri.today(now, state.display.hijriOffsetDays), fmt.ar),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = dim,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
                 Text(
                     IslamicDays.HIJRI_APPROX,
                     style = MaterialTheme.typography.labelSmall,
                     color = dim,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
             Spacer(Modifier.width(Space.md))
@@ -168,7 +180,6 @@ fun HomeScreen(
                 state = state, fmt = fmt, times = times,
                 tomorrowFajr = tomorrowHome.fajr,
                 nowState = nowState,
-                cityLabel = cityLabel,
                 onOpenTimes = onOpenTimes,
             )
         }
@@ -352,9 +363,13 @@ fun HomeScreen(
             val reminder = DailyReminders.forNow(nowHour, cal.get(Calendar.DAY_OF_YEAR))
             val (verse, source) = DailyReminders.line(reminder)
             NeoWell(Modifier.fillMaxWidth()) {
-                Text(verse, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface)
-                Spacer(Modifier.height(Space.xs))
-                Text(source, style = MaterialTheme.typography.labelSmall, color = dim)
+                // NeoWell is a Box: two sibling Texts would stack on each
+                // other (the source printed over the verse). They are one column.
+                Column(Modifier.fillMaxWidth()) {
+                    Text(verse, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface)
+                    Spacer(Modifier.height(Space.xs))
+                    Text(source, style = MaterialTheme.typography.labelSmall, color = dim)
+                }
             }
             Spacer(Modifier.height(Space.lg))
         }

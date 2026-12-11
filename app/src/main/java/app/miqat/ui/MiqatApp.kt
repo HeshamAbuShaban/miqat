@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.miqat.core.DstInfo
+import app.miqat.R
 import app.miqat.core.LightPhaseRules
 import app.miqat.core.DstTransition
 import app.miqat.core.LocalPrayerTimes
@@ -104,7 +106,6 @@ sealed interface Route {
     data object Distance : Route
     data object Acts : Route
     data object Settings : Route
-    data object Tasbih : Route
     /** The tools are a CONTEXTUAL layer, not a dumping-ground tab. */
     data object More : Route
     data class ActDetail(val id: String) : Route
@@ -166,7 +167,7 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(66.dp)
+                        .heightIn(min = 66.dp)
                         .neuSurface(Radius.nav, raised = true, depth = NeuDepth.SHALLOW)
                         .padding(horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -176,7 +177,9 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                         Column(
                             Modifier
                                 .weight(1f)
-                                .fillMaxHeight()
+                                // a minimum, not fillMaxHeight: inside a
+                                // heightIn slab, fillMaxHeight ate the screen
+                                .heightIn(min = 56.dp)
                                 .neuClickable(label = dest.label) {
                                     top = dest
                                     sub = null
@@ -184,11 +187,23 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            // FINAL: active = Neo.brass icon ONLY; no chip, no background, no dot
-                            BrandGlyph(kind = dest.glyph, active = selected, size = 20.dp)
+                            // The fasting mark is the founder's own dates-fruit SVG
+                            // (vector drawable, tinted); the rest stay the stroke family.
+                            if (dest == TopLevel.Fasting) {
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_dates),
+                                    contentDescription = null,
+                                    tint = if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            } else {
+                                BrandGlyph(kind = dest.glyph, active = selected, size = 20.dp)
+                            }
                             Text(
                                 dest.label,
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                maxLines = 1,
                                 // scheme.primary is paper brass in light:
                                 // Neo.brass on paper is 1.3:1, unreadable
                                 color = if (selected) MaterialTheme.colorScheme.primary
@@ -233,8 +248,7 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                     TopLevel.Acts -> ActsScreen(
                         state, fmt, now,
                         onOpenAct = { sub = Route.ActDetail(it) },
-                        onOpenTasbih = { sub = Route.Tasbih },
-                        onOpenDistance = { sub = Route.Distance },
+                            onOpenDistance = { sub = Route.Distance },
                     )
                 }
                 is Route.PrayerDetailArgs -> PrayerDetailScreen(state, fmt, route.index) { sub = null }
@@ -242,7 +256,6 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                     state, fmt, route.year, route.month, route.day,
                     onBack = { sub = null },
                     onOpenPrayer = { i -> sub = Route.PrayerDetailArgs(i) },
-                    onOpenTasbih = { sub = Route.Tasbih },
                 )
                 Route.Gaps -> GapsScreen(state, fmt) { sub = null }
                 Route.Interval -> IntervalScreen(state, fmt) { sub = null }
@@ -261,7 +274,7 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                     IndicatorsSection(state, fmt)
                 }
                 Route.Qibla -> QiblaScreen(state, fmt) { sub = null }
-                Route.Acts -> ActsScreen(state, fmt, now, onOpenAct = { sub = Route.ActDetail(it) }, onOpenTasbih = { sub = Route.Tasbih })
+                Route.Acts -> ActsScreen(state, fmt, now, onOpenAct = { sub = Route.ActDetail(it) })
                 Route.Settings -> SettingsScreen(state, fmt, onOpen = { r ->
                     sub = when (r) {
                         SettingsRoute.Location -> Route.LocationSettings
@@ -279,7 +292,6 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                     Route.More -> MoreScreen(state, fmt, now, onOpen = { target ->
                         sub = when (target) {
                             MoreTarget.QIBLA -> Route.Qibla
-                            MoreTarget.TASBIH -> Route.Tasbih
                             MoreTarget.ACTS -> Route.Acts
                             MoreTarget.SUNNAH -> Route.Sunnah
                             MoreTarget.DISTANCE -> Route.Distance
@@ -288,7 +300,6 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                             MoreTarget.SETTINGS -> Route.Settings
                         }
                     })
-                Route.Tasbih -> TasbihScreen { sub = null }
                 is Route.ActDetail -> ActDetailScreen(state, fmt, now, route.id) { sub = null }
                 Route.Distance -> DistanceScreen(state, fmt) { sub = null }
                 Route.AdhanSettings -> MiqatScaffold("الإعدادات", onBack = { sub = Route.Settings }) {

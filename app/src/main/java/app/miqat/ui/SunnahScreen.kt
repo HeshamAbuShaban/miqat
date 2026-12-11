@@ -50,6 +50,28 @@ fun SunnahScreen(state: AppState, fmt: Fmt, onBack: () -> Unit) {
     val morningRead = moment(Moments.MORNING_READ)
     val eveningRead = moment(Moments.EVENING_READ)
 
+    // A window that swallows an obligatory prayer must SAY so. The qaylula
+    // starts at the Dhuhr adhan; sleeping through the prayer is never the
+    // point of a sunnah window.
+    val (cy, cm, cd) = state.cityDate(now)
+    val times = state.times(cy, cm, cd)
+    val prayerMarks = listOf(
+        PRAYER_NAMES[0] to minutesOf(times.fajr),
+        PRAYER_NAMES[2] to minutesOf(times.dhuhr),
+        PRAYER_NAMES[3] to minutesOf(times.asr),
+        PRAYER_NAMES[4] to minutesOf(times.maghrib),
+        PRAYER_NAMES[5] to minutesOf(times.isha),
+    )
+    fun crossing(start: Moment?, end: Moment?): String? {
+        if (start == null || end == null) return null
+        val a = start.minuteOfDay
+        val b = end.minuteOfDay
+        val names = prayerMarks
+            .filter { (it.second >= a && it.second < b) || (b < a && it.second >= a) }
+            .map { it.first }
+        return if (names.isEmpty()) null else names.distinct().joinToString("، ")
+    }
+
     MiqatScaffold("مواقيت السنة", onBack = onBack) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.lg),
@@ -90,6 +112,9 @@ fun SunnahScreen(state: AppState, fmt: Fmt, onBack: () -> Unit) {
                 SunnahBlock(
                     title = "وقت القيلولة",
                     window = "${fmt.hhmm(qaylulaStart.minuteOfDay)} — ${fmt.hhmm(qaylulaEnd.minuteOfDay)}",
+                    notice = crossing(qaylulaStart, qaylulaEnd)?.let {
+                        "تشمل صلاة $it — صلِّ ثم قِل، ولا تنم عن الصلاة"
+                    },
                     body = "القيلولة: راحة الظهيرة. كان النبي ﷺ يمدّ له نطعاً فيقيل عنده، " +
                         "وكان الصحابة يقيلون ويغدون بعد الجمعة.",
                     source = "«كَانَتْ أُمُّ سُلَيْمٍ تَبْسُطُ لِلنَّبِيِّ ﷺ نِطَعًا فَيَقِيلُ عِنْدَهَا» — صحيح البخاري ٦٢٨١، و«كُنَّا نَقِيلُ وَنَتَغَدَّى بَعْدَ الْجُمُعَةِ» — صحيح البخاري ٦٢٧٩",
@@ -111,7 +136,7 @@ fun SunnahScreen(state: AppState, fmt: Fmt, onBack: () -> Unit) {
 
             Spacer(Modifier.height(Space.md))
             Text(
-                "كل ما يُذكر هنا من نصوص هو للذكر والتذكير، والحكم لأهل العلم في بلدك.",
+                "كل ما يُذكر هنا من نصوص هو للذكر والتذكير، وما أشكل فارجع فيه إلى دروس الشيخ عبد العزيز بن عبد الله بن باز والشيخ محمد بن صالح العثيمين. ومن المراجع: موقع الدرر السنية، والإسلام سؤال وجواب، وموقع الفتاوى للشيخ ابن باز وللشيخ ابن عثيمين.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -127,11 +152,12 @@ private fun SunnahBlock(
     body: String,
     source: String,
     verified: Boolean,
+    notice: String? = null,
 ) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(Radius.panel))
+            .neuSurface(Radius.panel, raised = false, depth = NeuDepth.SHALLOW)
             .padding(Space.lg),
     ) {
         Row(
@@ -144,6 +170,14 @@ private fun SunnahBlock(
                 window,
                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TabularFigures),
                 color = MaterialTheme.colorScheme.secondary,
+            )
+        }
+        if (notice != null) {
+            Spacer(Modifier.height(Space.xs))
+            Text(
+                notice,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.tertiary,
             )
         }
         Spacer(Modifier.height(Space.sm))

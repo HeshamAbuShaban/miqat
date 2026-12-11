@@ -49,6 +49,10 @@ data class Moment(
 
 object Moments {
 
+    /** A prayer takes time: a window that follows one starts after it. */
+    private const val AFTER_PRAYER = 20
+
+
     const val FAJR = "fajr"
     const val SUNRISE = "sunrise"
     const val DHUHR = "dhuhr"
@@ -124,13 +128,15 @@ object Moments {
             Moment(LAST_THIRD, "الثلث الأخير", MomentCategory.NIGHT, maghrib + nightLength * 2 / 3),
             Moment(SAHAR_START, "وقت الأسحار", MomentCategory.NIGHT, fajrTomorrow - nightLength / 6),
             // sunnah windows (times only — the texts are sourced separately)
-            Moment(SLEEP_START, "وقت النوم", MomentCategory.SUNNAH, minuteOf(times.isha)),
+            // after the prayer, not at its adhan: sleeping at the prayer is
+            // exactly what a devotional window must never invite
+            Moment(SLEEP_START, "وقت النوم", MomentCategory.SUNNAH, (minuteOf(times.isha) + AFTER_PRAYER) % 1440),
             Moment(SLEEP_END, "الاستيقاظ", MomentCategory.SUNNAH, fajrTomorrow, isEvent = false),
             Moment(SUHUR_START, "وقت السحور", MomentCategory.SUNNAH, fajrTomorrow - nightLength / 6),
-            Moment(QAYLULA_START, "وقت القيلولة", MomentCategory.SUNNAH, minuteOf(times.dhuhr)),
+            Moment(QAYLULA_START, "وقت القيلولة", MomentCategory.SUNNAH, minuteOf(times.dhuhr) + AFTER_PRAYER),
             Moment(QAYLULA_END, "نهاية القيلولة", MomentCategory.SUNNAH, minuteOf(times.asr)),
             Moment(MORNING_READ, "قراءة الفجر", MomentCategory.SUNNAH, minuteOf(times.sunrise)),
-            Moment(EVENING_READ, "قراءة المغرب", MomentCategory.SUNNAH, minuteOf(times.maghrib)),
+            Moment(EVENING_READ, "قراءة المغرب", MomentCategory.SUNNAH, (minuteOf(times.maghrib) + AFTER_PRAYER) % 1440),
             // الصيام — the boundaries of the fast
             Moment(IMSAK, "الإمساك", MomentCategory.FASTING, minuteOf(times.fajr) - imsakLeadMinutes),
             Moment(IFTAR, "الإفطار", MomentCategory.FASTING, minuteOf(times.maghrib)),

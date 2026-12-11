@@ -123,6 +123,14 @@ fun AboutSection() {
         InfoRow("قاعدة المدن", "218,032 مدينة مضمّنة")
         InfoRow("الاتصال", "لا يوجد — صفر تتبّع")
         Divider(Modifier.padding(horizontal = Space.lg, vertical = Space.md))
+        SectionLabel("مراجع النقل", Modifier.padding(horizontal = Space.lg))
+        Text(
+            "الدرر السنية · الإسلام سؤال وجواب · فتاوى الشيخ عبد العزيز بن باز · فتاوى الشيخ محمد بن صالح العثيمين",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Space.lg),
+        )
+        Divider(Modifier.padding(horizontal = Space.lg, vertical = Space.md))
         SectionLabel("الرخص", Modifier.padding(horizontal = Space.lg))
         Text(
             "خط القاهرى: SIL Open Font License 1.1.\nأوقات الصلاة محسوبة من معادلات فلكية معايَرة على 59 طريقة حفظية.",

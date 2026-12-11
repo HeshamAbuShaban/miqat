@@ -54,6 +54,27 @@ never needed for its core job.
 | **S15** | neumorphic v4 rebrand, session 1: Home + shared chrome | ✅ done |
 | **S16** | v4 rework after founder review: rim engine, Home, Times, Calendar, Qibla, Settings, Acts, More, Verify | 🚧 in progress (see ROADMAP) |
 
+## Current state (v4, neumorphism)
+
+- **One material**: a single surface per scheme (charcoal `#2B2C28`, paper
+  `#E8E8E2`) with **no card fills**. Depth comes only from a soft rim drawn as
+  disjoint annuli with a smoothstep falloff (no `box-shadow` on Android, no
+  `Modifier.blur` below API 31): the light direction is a unit vector from the
+  current sun phase, physical and never RTL-mirrored. Raised = chrome and
+  controls; recessed = content and data.
+- **The light rotates with the sun**: five phases from the real prayer times;
+  every raised or carved edge reads the same `CompositionLocal`.
+- **Calendar**: one month board, Hijri/Gregorian axis, lens filter, real
+  per-day marks (fasting ranks, occasions, today), a month ledger with each
+  row's true date, and a saved-position story on the roadmap.
+- **Notifications**: exact alarms with cancel-and-rebuild on every change, so
+  turning something off actually disarms it; the adhan Stop action stops; the
+  countdown has one cancellable chain; quiet hours are silent.
+- **Sources**: every religious text carries a verified citation or is
+  withheld. The app points readers to the lessons of الشيخ عبد العزيز بن باز
+  والشيخ محمد بن صالح العثيمين, and to الدرر السنية والإسلام سؤال وجواب.
+- **Brand**: the الميقات wordmark on the launcher, in brass on charcoal.
+
 The full ladder lives in [ROADMAP.md](ROADMAP.md); decisions in
 [docs/decisions.md](docs/decisions.md); the reverse-engineering teardown in
 [docs/TEARDOWN.md](docs/TEARDOWN.md); the engine parity report in

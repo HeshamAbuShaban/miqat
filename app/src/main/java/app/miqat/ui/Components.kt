@@ -76,11 +76,33 @@ fun BigCountdown(
         text = annotated,
         style = MaterialTheme.typography.displayMedium.copy(
             fontSize = sizeSp.sp,
+            // Kufi's metrics run ~2x its size; an explicit tight line box
+            // keeps a 48sp countdown from occupying 101dp of layout.
+            lineHeight = (sizeSp * 1.1f).sp,
             fontFeatureSettings = TabularFigures,
         ),
         color = color,
-        modifier = modifier,
+        // a fixed, font-metric-independent box: Kufi's line box measured
+        // ~1.8x the nominal size on API 27, which is what made screens huge.
+        modifier = modifier.capText(sizeSp, 1.3f),
+        maxLines = 1,
+        softWrap = false,
     )
+}
+
+
+/**
+ * Caps a text's layout height to a multiple of its size.
+ *
+ * Kufi's font metrics run ~2x its em on some devices, so a 58sp line could
+ * occupy 116dp and push a whole screen. The cap is expressed in sp and
+ * converted with the current fontScale, so an accessibility font size still
+ * gets its full room (it is a MAX, and it scales with the user's setting).
+ */
+@Composable
+fun Modifier.capText(sizeSp: Float, factor: Float = 1.25f): Modifier {
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    return heightIn(max = (sizeSp * factor * fontScale).dp)
 }
 
 /**
@@ -148,6 +170,7 @@ fun MiqatScaffold(
                 title = {
                     Text(
                         title,
+                        modifier = Modifier.capText(20f, 1.35f),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )

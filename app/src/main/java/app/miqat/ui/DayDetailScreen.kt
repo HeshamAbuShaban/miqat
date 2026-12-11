@@ -66,7 +66,6 @@ fun DayDetailScreen(
     day: Int,
     onBack: () -> Unit,
     onOpenPrayer: (Int) -> Unit,
-    onOpenTasbih: () -> Unit,
 ) {
     // REAL date arithmetic: the old `month + 1` kept the day, so Jan 31 asked
     // for Feb 31 and got a normalised, wrong night.
@@ -141,12 +140,6 @@ fun DayDetailScreen(
                 "افتح الموعد",
                 "تفاصيل أول موعد في هذا اليوم",
                 onClick = { onOpenPrayer(0) },
-            )
-            Divider()
-            NavRow(
-                "أضف ذكرًا",
-                "التسبيح مرجعٌ مقرون بالتذكير، لا شاشة منفصلة",
-                onClick = onOpenTasbih,
             )
             Spacer(Modifier.height(Space.md))
             Text(

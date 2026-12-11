@@ -1,13 +1,13 @@
 package app.miqat.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -65,7 +65,8 @@ fun MoreScreen(
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = Space.lg),
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
+            .padding(horizontal = 20.dp),
     ) {
         Spacer(Modifier.height(Space.md))
         Text(
@@ -80,85 +81,51 @@ fun MoreScreen(
         )
         Spacer(Modifier.height(Space.md))
 
-        // the tiles — two columns, each with a live preview
-        val tiles = listOf(
-            MoreTile(
-                "القبلة",
-                "${fmt.decimalUnit(Qibla.bearing(state.city.lat, state.city.lon), 1, "°")} · " +
-                    "${fmt.n(Qibla.distanceKm(state.city.lat, state.city.lon).toInt())} كم",
-                MoreTarget.QIBLA,
-            ),
-            MoreTile(
-                "التسبيح",
-                "أذكار اليوم مع مراجعها وعدّاد",
-                MoreTarget.TASBIH,
-            ),
-            MoreTile(
-                "مواقيت العبادات",
-                nextAct?.let { "${it.labelAr} · ${fmt.hhmm(it.minuteOfDay)}" } ?: "—",
-                MoreTarget.ACTS,
-            ),
-            MoreTile(
-                "أوقات السنة",
-                "النوم والسحور والقيلولة وقيام الليل",
-                MoreTarget.SUNNAH,
-            ),
-            MoreTile(
-                "البُعد عن ميقات",
-                "كم مرّ منذ أيّ وقت",
-                MoreTarget.DISTANCE,
-            ),
-            MoreTile(
-                "المدد بين المواقيت",
-                "كم يبقى بين كل موعد والذي يليه",
-                MoreTarget.GAPS,
-            ),
-            MoreTile(
-                "احسب بين ميقوتين",
-                "أيّ ميقوتين كان — من أيّ نوع",
-                MoreTarget.INTERVAL,
-            ),
-            // the settings are a destination, but they are ALSO a card: with
-            // eight cards the grid closes — no half-row hole, no orphan footer.
-            MoreTile(
-                "الإعدادات",
-                "المظهر والحساب والإشعارات",
-                MoreTarget.SETTINGS,
-            ),
+        // grouped by what you came for: worship first, then the tools,
+        // then the app itself. Each tile keeps its live preview.
+        val qibla = MoreTile(
+            "القبلة",
+            "${fmt.decimalUnit(Qibla.bearing(state.city.lat, state.city.lon), 1, "°")} · " +
+                "${fmt.n(Qibla.distanceKm(state.city.lat, state.city.lon).toInt())} كم",
+            MoreTarget.QIBLA,
         )
+        val acts = MoreTile(
+            "مواقيت العبادات",
+            nextAct?.let { "${it.labelAr} · ${fmt.hhmm(it.minuteOfDay)}" } ?: "—",
+            MoreTarget.ACTS,
+        )
+        val sunnah = MoreTile("أوقات السنة", "النوم والسحور والقيلولة وقيام الليل", MoreTarget.SUNNAH)
+        val distance = MoreTile("البُعد عن ميقات", "كم مرّ منذ أيّ وقت", MoreTarget.DISTANCE)
+        val gaps = MoreTile("المدد بين المواقيت", "كم يبقى بين كل موعد والذي يليه", MoreTarget.GAPS)
+        val interval = MoreTile("احسب بين ميقوتين", "أيّ ميقوتين كان — من أيّ نوع", MoreTarget.INTERVAL)
+        val settings = MoreTile("الإعدادات", "المظهر والحساب والإشعارات", MoreTarget.SETTINGS)
 
-        tiles.chunked(2).forEach { pair ->
-            // equal heights: two cards in a row share the taller text block,
-            // so the grid never shows a ragged bottom edge.
-            Row(
-                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(Space.md),
+        // a dense index: one carved panel per group, one row per tool.
+        // (The 2-column card grid made every choice a billboard.)
+        listOf(
+            "العبادة" to listOf(qibla, acts, sunnah),
+            "الحساب" to listOf(distance, gaps, interval),
+            "التطبيق" to listOf(settings),
+        ).forEach { (label, group) ->
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = Space.sm),
+            )
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .neuSurface(Radius.card, raised = false, depth = NeuDepth.SHALLOW),
             ) {
-                pair.forEach { tile ->
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .neuSurface(Radius.card, raised = true, depth = NeuDepth.NORMAL)
-                            .neuClickable(label = tile.title) { onOpen(tile.target) }
-                            .padding(Space.md),
-                    ) {
-                        Text(
-                            tile.title,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = scheme.onSurface,
-                        )
-                        Spacer(Modifier.height(Space.xs))
-                        Text(
-                            tile.preview,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = scheme.onSurfaceVariant,
-                            maxLines = 2,
-                        )
+                group.forEachIndexed { i, tile ->
+                    NavRow(tile.title, tile.preview, onClick = { onOpen(tile.target) })
+                    if (i != group.lastIndex) {
+                        Divider(Modifier.padding(horizontal = Space.lg))
                     }
                 }
             }
-            Spacer(Modifier.height(Space.sm))
+            Spacer(Modifier.height(Space.lg))
         }
 
         Spacer(Modifier.height(Space.xxl))
@@ -173,4 +140,4 @@ data class MoreTile(
 )
 
 /** What a «المUQ» tile opens. */
-enum class MoreTarget { QIBLA, TASBIH, ACTS, SUNNAH, DISTANCE, GAPS, INTERVAL, SETTINGS }
+enum class MoreTarget { QIBLA, ACTS, SUNNAH, DISTANCE, GAPS, INTERVAL, SETTINGS }

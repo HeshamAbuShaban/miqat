@@ -201,22 +201,49 @@ val Cairo = FontFamily(
 
 val TabularFigures = "tnum"
 
+/**
+ * Kufi and Plex both carry tall ascent/descent, and on Android < 29 the
+ * platform adds font padding on top. A 48sp numeral measured 101dp tall on a
+ * real API 27 phone. Drop the padding once, here, for every style: line boxes
+ * follow lineHeight instead of the font's extremes.
+ */
+private val noFontPad = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
+// Font metrics (not just padding) can exceed lineHeight: Kufi at 48sp
+// measured a 101dp line box on a real phone. Trim.Both makes lineHeight the
+// line box, symmetric around the glyphs.
+private val tightLine = androidx.compose.ui.text.style.LineHeightStyle(
+    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.Both,
+)
+
+private fun kufi(size: Int, lh: Int, weight: FontWeight) = TextStyle(
+    fontFamily = Kufi, fontWeight = weight, fontSize = size.sp, lineHeight = lh.sp,
+    platformStyle = noFontPad,
+    lineHeightStyle = tightLine,
+)
+
+private fun plex(size: Int, lh: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(
+    fontFamily = Plex, fontWeight = weight, fontSize = size.sp, lineHeight = lh.sp,
+    platformStyle = noFontPad,
+    lineHeightStyle = tightLine,
+)
+
 private val MiqatType = Typography(
-    displayLarge = TextStyle(fontFamily = Kufi, fontWeight = FontWeight.Bold, fontSize = 58.sp, lineHeight = 64.sp),
-    displayMedium = TextStyle(fontFamily = Kufi, fontWeight = FontWeight.Bold, fontSize = 45.sp, lineHeight = 52.sp),
-    displaySmall = TextStyle(fontFamily = Kufi, fontWeight = FontWeight.Bold, fontSize = 36.sp, lineHeight = 44.sp),
-    headlineLarge = TextStyle(fontFamily = Kufi, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 38.sp),
-    headlineMedium = TextStyle(fontFamily = Kufi, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 34.sp),
-    headlineSmall = TextStyle(fontFamily = Kufi, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 30.sp),
-    titleLarge = TextStyle(fontFamily = Plex, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 28.sp),
-    titleMedium = TextStyle(fontFamily = Plex, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp),
-    titleSmall = TextStyle(fontFamily = Plex, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
-    bodyLarge = TextStyle(fontFamily = Plex, fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontFamily = Plex, fontSize = 14.sp, lineHeight = 21.sp),
-    bodySmall = TextStyle(fontFamily = Plex, fontSize = 12.sp, lineHeight = 18.sp),
-    labelLarge = TextStyle(fontFamily = Plex, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
-    labelMedium = TextStyle(fontFamily = Plex, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
-    labelSmall = TextStyle(fontFamily = Plex, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp),
+    displayLarge = kufi(58, 64, FontWeight.Bold),
+    displayMedium = kufi(45, 52, FontWeight.Bold),
+    displaySmall = kufi(36, 44, FontWeight.Bold),
+    headlineLarge = kufi(30, 38, FontWeight.Bold),
+    headlineMedium = kufi(26, 34, FontWeight.Bold),
+    headlineSmall = kufi(22, 30, FontWeight.SemiBold),
+    titleLarge = plex(20, 28, FontWeight.SemiBold),
+    titleMedium = plex(16, 24, FontWeight.Medium),
+    titleSmall = plex(14, 20, FontWeight.Medium),
+    bodyLarge = plex(16, 24),
+    bodyMedium = plex(14, 21),
+    bodySmall = plex(12, 18),
+    labelLarge = plex(14, 20, FontWeight.Medium),
+    labelMedium = plex(12, 16, FontWeight.Medium),
+    labelSmall = plex(11, 16, FontWeight.Medium),
 )
 
 object Space {

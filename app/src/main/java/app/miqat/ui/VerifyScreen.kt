@@ -1,5 +1,6 @@
 package app.miqat.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,12 +47,17 @@ fun VerifyScreen(state: AppState, fmt: Fmt, onBack: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val dim = scheme.onSurfaceVariant
 
-    var fajr by remember { mutableStateOf("") }
-    var sunrise by remember { mutableStateOf("") }
-    var dhuhr by remember { mutableStateOf("") }
-    var asr by remember { mutableStateOf("") }
-    var maghrib by remember { mutableStateOf("") }
-    var isha by remember { mutableStateOf("") }
+    // PREFILLED with the app's own times: the user edits only the fields the
+    // masjid's table differs on, instead of typing six values from scratch.
+    val appTimes = computed.map { h ->
+        app.miqat.core.NumFmt.digits("%d:%02d".format(h / 60, h % 60), fmt.ar)
+    }
+    var fajr by remember(appTimes) { mutableStateOf(appTimes[0]) }
+    var sunrise by remember(appTimes) { mutableStateOf(appTimes[1]) }
+    var dhuhr by remember(appTimes) { mutableStateOf(appTimes[2]) }
+    var asr by remember(appTimes) { mutableStateOf(appTimes[3]) }
+    var maghrib by remember(appTimes) { mutableStateOf(appTimes[4]) }
+    var isha by remember(appTimes) { mutableStateOf(appTimes[5]) }
     var applied by remember { mutableStateOf(false) }
     var beforeAdjusts by remember { mutableStateOf(state.adjusts) }
     var beforeOfficial by remember { mutableStateOf(state.officialAdopted) }
@@ -78,7 +84,7 @@ fun VerifyScreen(state: AppState, fmt: Fmt, onBack: () -> Unit) {
             )
             Text("لا يُرسل شيء إلى أي جهة — المقارنة على جهازك وحده.", style = MaterialTheme.typography.bodySmall, color = dim)
 
-            StepTitle("١", "المواعيد الرسمية", "اكتب الساعة:الدقيقة، مثل ٥:١٠ أو 17:10")
+            StepTitle("١", "المواعيد الرسمية", "الحقول مملوءة بحساب التطبيق — غيّر ما يختلف عندك فقط")
             labels.forEachIndexed { i, label ->
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = Space.xs),
@@ -89,7 +95,7 @@ fun VerifyScreen(state: AppState, fmt: Fmt, onBack: () -> Unit) {
                     OutlinedTextField(
                         value = values[i],
                         onValueChange = { setters[i](it); applied = false },
-                        modifier = Modifier.width(132.dp),
+                        modifier = Modifier.weight(1f),
                         singleLine = true,
                         isError = values[i].isNotBlank() && parsed[i] == null,
                         placeholder = { Text("٥:١٠", color = dim) },
@@ -99,7 +105,47 @@ fun VerifyScreen(state: AppState, fmt: Fmt, onBack: () -> Unit) {
                         ),
                         textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center, fontFeatureSettings = TabularFigures),
                     )
+                    Spacer(Modifier.width(Space.sm))
+                    // the live difference for THIS prayer, as you edit
+                    val rowDelta = parsed[i]?.minus(computed[i])
+                    Text(
+                        when {
+                            values[i].isBlank() -> "—"
+                            rowDelta == null -> "؟"
+                            rowDelta == 0 -> "مطابق"
+                            else -> fmt.signed(rowDelta) + " د"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = when {
+                            rowDelta == null -> scheme.error
+                            rowDelta == 0 -> scheme.secondary
+                            else -> scheme.tertiary
+                        },
+                        modifier = Modifier.width(56.dp),
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                    )
                 }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                Text(
+                    "مواقيت التطبيق",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.primary,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable { setters.forEachIndexed { i, set -> set(appTimes[i]) }; applied = false }
+                        .padding(vertical = Space.sm),
+                )
+                Text(
+                    "امسح الكل",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = dim,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable { setters.forEach { it("") }; applied = false }
+                        .padding(vertical = Space.sm),
+                )
             }
             Text(
                 when {

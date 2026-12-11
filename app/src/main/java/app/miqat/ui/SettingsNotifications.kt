@@ -265,10 +265,10 @@ fun NotificationsSection(state: AppState, fmt: Fmt) {
             )
         }
         if (n.quietFromMinute >= 0) {
-            QuietHourRow("من", n.quietFromMinute) { m ->
+            QuietHourRow("من", n.quietFromMinute, fmt) { m ->
                 state.updateNotifications(n.copy(quietFromMinute = m))
             }
-            QuietHourRow("إلى", n.quietToMinute) { m ->
+            QuietHourRow("إلى", n.quietToMinute, fmt) { m ->
                 state.updateNotifications(n.copy(quietToMinute = m))
             }
         }

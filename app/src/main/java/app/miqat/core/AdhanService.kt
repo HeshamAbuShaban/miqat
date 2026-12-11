@@ -17,6 +17,14 @@ class AdhanService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // the notification's Stop button used to fall through and RESTART the
+        // recitation (with default extras) because this branch did not exist.
+        if (intent?.action == ACTION_STOP_ADHAN) {
+            AdhanPlayer.stop()
+            stopForeground(true)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val slot = intent?.getIntExtra("slot", 2) ?: 2
         val label = intent?.getStringExtra("label") ?: "الصلاة"
         val pack = intent?.getStringExtra("pack") ?: AdhanPlayer.PACK_STANDARD
@@ -38,6 +46,13 @@ class AdhanService : Service() {
             Log.i("MiqatAdhan", "no audio focus")
         }
 
+        if (!gotFocus) {
+            // do not talk over a call or another alarm
+            stopForeground(true)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         AdhanPlayer.play(this, pack, slot, version) {
             Log.i("MiqatAdhan", "adhan finished")
             focus.abandon()
@@ -50,5 +65,9 @@ class AdhanService : Service() {
     override fun onDestroy() {
         AdhanPlayer.stop()
         super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_STOP_ADHAN = "app.miqat.action.STOP_ADHAN"
     }
 }

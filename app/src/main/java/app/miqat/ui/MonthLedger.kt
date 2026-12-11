@@ -112,7 +112,7 @@ internal fun MonthLedger(
         Text(
             "أقصر " + fmt.hhmm(clockList.min()) + " · أطول " + fmt.hhmm(clockList.max()) +
                 (biggest?.let {
-                    " · أكبر فرق " + fmt.signed(it.second.third!!) + " د (" +
+                    " · أكبر فرق " + "⁧" + fmt.signed(it.second.third!!) + " د⁩ (" +
                         fmt.n(it.first.third) + ")"
                 } ?: ""),
             style = MaterialTheme.typography.labelSmall.copy(fontFamily = Plex),
@@ -136,7 +136,7 @@ internal fun MonthLedger(
                         fmt.n(day),
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TabularFigures),
                         color = scheme.onSurface,
-                        modifier = Modifier.width(36.dp),
+                        modifier = Modifier.padding(end = Space.sm),
                     )
                     Text(
                         fmt.hhmm(minute),
@@ -154,13 +154,13 @@ internal fun MonthLedger(
                     when {
                         delta == null -> ""
                         delta == 0 -> "—"
-                        else -> "${fmt.signed(delta)} د"
+                        else -> "⁧${fmt.signed(delta)} د⁩"
                     },
                     style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TabularFigures),
                     color = if (delta == null || delta == 0) scheme.onSurfaceVariant else scheme.secondary,
                 )
             }
-            androidx.compose.material3.HorizontalDivider(color = scheme.outlineVariant)
+            androidx.compose.material3.HorizontalDivider(color = scheme.outline)
         }
         Spacer(Modifier.height(Space.xxl))
     }

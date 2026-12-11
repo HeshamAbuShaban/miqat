@@ -100,6 +100,15 @@ object NotificationPoster {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         builder.setContentIntent(contentIntent)
+        // a second door: ask the app for the schedule, not the alarm screen
+        val infoIntent = PendingIntent.getActivity(
+            context, 50 + slot,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        builder.addAction(0, "المواقيت", infoIntent)
         if (!quiet) builder.setDefaults(NotificationCompat.DEFAULT_SOUND)
         try {
             nm.notify(notificationId(kind, slot), builder.build())
@@ -125,9 +134,14 @@ object NotificationPoster {
         val prefs = NotificationPrefsStore.load(context)
         val motivational = motivationalText(context)
 
+        // the iqama belongs to the adhan notification too, not only to its own
+        val iqamaDelay =
+            if (kind == NotifyKind.DIRECT && !iqama && slot in 0..5) prefs.iqamaForIndex(slot)
+            else 0
         val body = bodyFor(kind, label, motivational, prefs) +
             (if (estimated) "\n" + ESTIMATED else "") +
-            (if (iqama) "\nإقامة الصلاة" else "")
+            (if (iqama) "\nإقامة الصلاة" else "") +
+            (if (iqamaDelay > 0) "\nالإقامة بعد ${iqamaDelay} دقيقة" else "")
         val builder = NotificationCompat.Builder(context, channelFor(kind))
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(titleFor(kind, label))
@@ -136,6 +150,8 @@ object NotificationPoster {
             .setPriority(priorityFor(kind))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(quiet)
             .setWhen(System.currentTimeMillis())
             .setShowWhen(true)
 
@@ -155,6 +171,15 @@ object NotificationPoster {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         builder.setContentIntent(contentIntent)
+        // a second door: ask the app for the schedule, not the alarm screen
+        val infoIntent = PendingIntent.getActivity(
+            context, 50 + slot,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        builder.addAction(0, "المواقيت", infoIntent)
 
         if (kind == NotifyKind.DIRECT && iqama) {
             // the iqama is a call, not the adhan: a plain sound, no recitation
@@ -163,7 +188,7 @@ object NotificationPoster {
             if (!quiet && prefs.adhanSound) builder.setDefaults(NotificationCompat.DEFAULT_SOUND)
             if (!quiet && prefs.vibrate) builder.setVibrate(longArrayOf(0, 400, 200, 400))
             builder.setGroup(GROUP_DIRECT)
-            if (prefs.fullScreenAlarm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (prefs.fullScreenAlarm && !quiet && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 builder.setFullScreenIntent(contentIntent, true)
                 builder.setCategory(NotificationCompat.CATEGORY_ALARM)
             }

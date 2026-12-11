@@ -1,5 +1,5 @@
 <resources>
-    <color name="ic_launcher_background">#0A0D18</color>
+    <color name="ic_launcher_background">#2B2C28</color>
 
     <!-- THE WIDGET'S TOKENS — one source (the widget council, 2026-11-11:
          no hex literals in layouts, no drift between the files that used to

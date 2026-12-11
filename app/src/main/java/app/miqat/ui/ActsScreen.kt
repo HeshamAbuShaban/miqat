@@ -62,7 +62,6 @@ fun ActsScreen(
     fmt: Fmt,
     nowState: androidx.compose.runtime.State<Long>,
     onOpenAct: (String) -> Unit,
-    onOpenTasbih: () -> Unit = {},
     onOpenDistance: () -> Unit = {},
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -100,6 +99,7 @@ fun ActsScreen(
         Spacer(Modifier.height(Space.md))
         Text(
             "الطاعات",
+            modifier = Modifier.capText(27f, 1.35f),
             style = MaterialTheme.typography.headlineSmall.copy(
                 fontFamily = Kufi, fontSize = 27.sp, fontWeight = FontWeight.Bold,
                 lineHeight = 32.sp,
@@ -392,8 +392,6 @@ fun ActsScreen(
         }
 
         Spacer(Modifier.height(Space.md))
-        CtaTile("التسبيح", "أذكار اليوم مع مراجعها وعدّاد", Glyph.SAJDA, onOpenTasbih, scheme)
-        Spacer(Modifier.height(Space.sm))
         CtaTile("كم بعدت عن هذا الوقت؟", "المسافة بين أي لحظتين", Glyph.TICKS, onOpenDistance, scheme)
         Spacer(Modifier.height(Space.xxl))
     }

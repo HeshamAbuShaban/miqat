@@ -81,7 +81,7 @@ fun AwarenessSection(state: AppState, fmt: Fmt) {
 
 
 @Composable
-internal fun QuietHourRow(label: String, minute: Int, onChange: (Int) -> Unit) {
+internal fun QuietHourRow(label: String, minute: Int, fmt: Fmt, onChange: (Int) -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.xs),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -89,33 +89,31 @@ internal fun QuietHourRow(label: String, minute: Int, onChange: (Int) -> Unit) {
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(48.dp)
+                    .neuSurface(Radius.control, raised = false, depth = NeuDepth.SHALLOW)
+                    .clickable { onChange(((minute - 30 + 1440) % 1440)) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("−", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            }
+            // the user's own 12/24-hour choice (and digit choice) applies here
+            // too; this row used to force 24-hour Latin digits
             Text(
-                "−",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(Radius.control))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable { onChange(((minute - 30 + 1440) % 1440)) }
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
-            )
-            Text(
-                "%02d:%02d".format(minute / 60, minute % 60),
-                style = MaterialTheme.typography.titleMedium,
+                fmt.hhmm(minute),
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TabularFigures),
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.width(72.dp),
+                modifier = Modifier.width(88.dp),
             )
-            Text(
-                "+",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(Radius.control))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable { onChange((minute + 30) % 1440) }
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
-            )
+            Box(
+                Modifier.size(48.dp)
+                    .neuSurface(Radius.control, raised = false, depth = NeuDepth.SHALLOW)
+                    .clickable { onChange((minute + 30) % 1440) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("+", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            }
         }
     }
 }

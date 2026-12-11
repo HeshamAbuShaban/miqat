@@ -197,7 +197,7 @@ fun PrayerDetailScreen(state: AppState, fmt: Fmt, index: Int, onBack: () -> Unit
             Divider()
             Spacer(Modifier.height(Space.md))
             Text(
-                "حتى لا يلبس على الناس: هذه القيم من حساب التطبيق؛ في الحالات الخاصة فتاوى ومواعيد بلدك هي المرجع.",
+                "حتى لا يلبس على الناس: هذه القيم من حساب التطبيق؛ في الحالات الخاصة فارجع إلى أهل العلم الموثوقين — ومنهم الشيخ عبد العزيز بن عبد الله بن باز والشيخ محمد بن صالح العثيمين — وإلى مواعيد جهتك الرسمية.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
