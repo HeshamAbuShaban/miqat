@@ -376,7 +376,7 @@ bottom sheet with six steppers. Both are now rebuilt as an APP:
 
 - All geometric icon candidates rejected by Hesham («كلهم سيء»); locked direction
   = gold «الميقات» wordmark on deep-navy squircle (his 6/10 reference, target ≥8.5).
-  v2 four variants rendered in `docs/design/miqat-design-session.html`; pick pending;
+  v2 four variants were rendered in a session page; **withdrawn 2026-12-12** — the mark is the founder's reference (design-brief §0);
   then fonttools vector conversion → adaptive icons. State recorded in design-brief §0.
 - ZCode-era stranded state recovered: `SalatukPlus` path confirmed to be a leftover
   symlink → Miqat and deleted (per its own memory-file instruction); design session

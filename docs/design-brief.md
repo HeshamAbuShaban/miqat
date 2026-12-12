@@ -4,32 +4,20 @@
 > own failures (teardown §8) to hard design requirements, locks the icon
 > direction, and defines the Day-Arc system the S5 Compose build implements.
 
-## 0. Brand mark — v2 state (updated 2026-11-10, recovered from harness memory)
+## 0. Brand mark — locked by the founder (2026-12-12)
 
-History: the geometric candidates (أ القوس والنقطة / ب الدورة الميقاتية /
-ج ميم هندسي / د لحظة الأفق) were **all rejected** by Hesham («كلهم سيء»).
-His reference, self-rated 6/10: **gold «الميقات» wordmark on a deep-navy
-squircle** (Reem-Kufi-like construction). Direction locked: premium
-typographic gold-on-navy — NOT geometric symbol marks. (He later offered a
-mihrab-arch-with-hanging-crescent variant himself, despite the earlier
-no-crescent line.)
+The mark is the founder's own reference: the word «الميقات» in a heavy Kufi,
+with one thick dome standing on the letters, black ink on cream paper.
 
-v2 refinement rendered (goal: refine his reference to ≥8.5/10 or defer):
-`docs/design/miqat-design-session.html` (rescued 2026-11-10 from the ZCode
-visualization store — the repo is now the canonical home):
-
-| variant | mark |
-|---|---|
-| ١ — الكلمة، نقاء | pure Reem Kufi wordmark, 4-stop champagne→deep gold gradient, diagonal navy depth |
-| **٢ — الكلمة + نقطة القوس (recommended)** | wordmark + thin day-arc beneath with one gold point — the «كل شيء له ميقات» signature, literally the UI's language |
-| ٣ — المحراب بلا هلال | mihrab arch, the reference's crescent replaced by a hanging point + wordmark below |
-| ٤ — الوضعان الوظيفيان | light mode (cream/deep-gold), monochrome for themed icons, Amiri naskh alternative |
-
-**PICKED 2026-11-10: variant ٢ (wordmark + arc-point)** — Hesham's pick from the
-rendered four. Next: convert the wordmark to vector paths (fonttools subset — a
-store icon must not depend on a live font), then generate the adaptive icon set:
-background `#0D1424`, foreground inside the 66/108 safe zone, monochrome layer
-in white.
+- No gold, no navy, no gradient, no third arc. The earlier gold-on-navy
+  direction and its four rendered variants are withdrawn, and
+  `docs/design/miqat-design-session.html` is deleted.
+- `tools/build_icon.py` draws the mark from one geometry set: the adaptive
+  foreground (`#141412` on `#F5F1E6`), the monochrome layer for themed icons,
+  the 24dp status-bar mark (`drawable/ic_notification.xml`) and the legacy
+  API 24/25 PNGs. Nothing is hand-edited in `res/`.
+- Review image: `docs/design/icon-preview-1024.png`. The generator asserts
+  that every inked point stays inside the adaptive mask circle (r=33).
 
 ## 1. Donor gaps → hard design requirements (the "النقص" list)
 

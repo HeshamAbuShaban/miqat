@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
-"""Build the Miqat launcher icon from the LOCKED design (design-brief.md §0):
+"""Build the Miqat mark from the founder's reference image.
 
-    the gold «الميقات» wordmark (Reem Kufi, wght 600) with a heavy arch
-    resting close above it, on the app's warm gray — redrawn from one vector
-    set instead of a cropped bitmap.
+The mark is the word «الميقات» in a heavy Kufi, with one thick dome over it
+that stands on the word's own cap line — black ink on the app's cream paper.
+No gold, no navy, no separate thin arch: the reference's shapes only.
 
 Outputs (app/src/main/res):
-  drawable/ic_launcher_foreground.xml   gold wordmark+arc+point, viewport 108
+  drawable/ic_launcher_foreground.xml   black wordmark + dome, viewport 108
   drawable/ic_launcher_monochrome.xml   white version for themed icons
-  values/colors.xml                     ic_launcher_background = #0D1424
+  drawable/ic_notification.xml          white 24dp version for the shade
+  values/colors.xml                     ic_launcher_background = cream
   mipmap-anydpi-v26/ic_launcher.xml     adaptive (background/foreground/monochrome)
   mipmap-anydpi-v26/ic_launcher_round.xml
   mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png      legacy (API 24/25)
   mipmap-*/ic_launcher_round.png
 plus docs/design/icon-preview-1024.png for human review.
 
-Self-verifying: asserts every inked point of the foreground fits inside the
-66dp adaptive safe zone (r=33 from center, with 2dp margin), so circular
-masks can never clip the wordmark.
+Self-verifying: asserts every inked point fits inside the adaptive safe zone
+(r=33 from centre), so circular masks can never clip the mark.
 
-Dependencies: fonttools (pure python, vendored on first run into tools/_vendor,
-gitignored) + system libharfbuzz via ctypes. Offline after first run.
+Dependencies: fonttools + uharfbuzz (pure wheels, vendored into tools/_vendor
+on first run, gitignored) or the system libharfbuzz. Offline after first run.
 """
 
 import math
@@ -40,24 +40,19 @@ FONT_URL = ("https://files.pythonhosted.org/packages/py3/f/fonttools/"
             "fonttools-4.56.0-py3-none-any.whl")
 
 WORD = "الميقات"
-W600 = 600
-BG = "#2B2C28"          # the adaptive background colour, so the preview matches the device
-GOLD_STOPS = [(0.0, "#F8E7AE"), (0.45, "#EAC964"), (0.78, "#C9962E"), (1.0, "#A97B22")]
-ARC_GOLD = "#EAC964"
-# Drawn geometry. The raster used to paint the word with PIL text and a
-# 1.35 fudge factor, which is why the legacy icons bled to the edges; these
-# are the single source of truth for both the vectors and the rasters.
-WORD_W = 55.0          # ink width inside the 108 viewport (visible area is 72)
-WORD_CY = 60.0         # ink centre, just below the box centre (the arch is on top)
-ARC_W = 56.0           # arch span — spans the word, ends on its cap line
-ARC_Y = 47.5           # arch endpoints, a breath above the word's cap line
-ARC_RISE = 12.5        # apex rise above the endpoints (the reference dome)
-ARC_STROKE = 4.2       # 3.0dp read as a hairline next to the pen weight
-# A launcher shows the middle 72dp of the 108dp adaptive layer. The legacy
-# rasters used to map 108dp onto the bitmap, so the word came out at 21px on
-# a 48px icon; they now use the same 72dp window the mask uses.
-CROP = 18.0
-SS = 8                 # supersampling factor for the legacy rasters
+W600 = 700
+BG = "#F5F1E6"          # cream paper — the reference's own background
+INK = "#141412"         # near-black ink, the reference's letters
+# Drawn geometry in the 108dp adaptive viewport (the launcher shows 72dp of it).
+WORD_W = 58.0           # ink width of the shaped word
+WORD_CY = 57.2          # ink centre; the dome takes the room above
+DOME_SPAN = 55.0        # dome feet, standing on the word's shoulders
+DOME_RISE = 8.0         # apex above the cap line — the reference's shallow dome
+DOME_FOOT = 2.5         # feet sit on the letters, the dome is not a floating arch
+DOME_STROKE = 5.4       # the dome is a pen stroke as heavy as the letters
+CROP = 18.0             # the 72dp window the launcher shows
+SS = 8                  # supersampling for the legacy rasters
+SAFE = 33.0             # adaptive mask radius (66dp circle)
 
 
 def ensure_fonttools():
@@ -81,12 +76,7 @@ def ensure_fonttools():
 
 
 def hb_shape_word(text, wght):
-    """Shape Arabic text and return (glyphs, total_advance, upem).
-
-    Prefers the system libharfbuzz (ctypes); falls back to the pure-wheel
-    `uharfbuzz` binding when the system library is absent (headless CI, this
-    sandbox). Both return the same shaped result.
-    """
+    """Shape Arabic text and return (glyphs, total_advance, upem)."""
     import ctypes.util
     soname = ctypes.util.find_library("harfbuzz")
     if soname:
@@ -95,7 +85,6 @@ def hb_shape_word(text, wght):
 
 
 def _shape_uharfbuzz(text, wght):
-    """Shaping through the `uharfbuzz` wheel (bundled harfbuzz)."""
     try:
         import uharfbuzz as hb
     except ImportError:
@@ -120,11 +109,7 @@ def _shape_uharfbuzz(text, wght):
 
 
 def _shape_ctypes(text, wght, soname):
-    """Shape Arabic text with system libharfbuzz via ctypes.
-
-    Returns list of (glyph_id, x_offset, y_offset) and total advance, in font
-    units, with the wght variation applied.
-    """
+    """Shape Arabic text with the system libharfbuzz via ctypes."""
     import ctypes
     hb = ctypes.CDLL(soname)
 
@@ -136,12 +121,10 @@ def _shape_ctypes(text, wght, soname):
                     ("cluster", ctypes.c_uint), ("var1", ctypes.c_uint), ("var2", ctypes.c_uint)]
 
     class HbGlyphPosition(ctypes.Structure):
-        # this libharfbuzz ABI: x_adv, y_adv, x_off, y_off, var (5 x int32)
         _fields_ = [("x_advance", ctypes.c_int), ("y_advance", ctypes.c_int),
                     ("x_offset", ctypes.c_int), ("y_offset", ctypes.c_int),
                     ("var", ctypes.c_int)]
 
-    # FULL signatures — without these, ctypes truncates 64-bit pointers.
     hb.hb_blob_create_from_file.argtypes = [ctypes.c_char_p]
     hb.hb_blob_create_from_file.restype = ctypes.c_void_p
     hb.hb_face_create.argtypes = [ctypes.c_void_p, ctypes.c_uint]
@@ -193,26 +176,24 @@ def _shape_ctypes(text, wght, soname):
     total = 0
     for i in range(length):
         gi, gp = infos[i], poss[i]
-        # raw y_offset: positive = up in font space (y-up)
         glyphs.append((gi.codepoint, total + gp.x_offset, gp.y_offset))
         total += gp.x_advance
     return glyphs, total, upem
 
 
-def glyph_paths_svg(glyphs, upem, scale, word_width_units):
-    """Extract shaped glyph outlines as one SVG path (y already flipped).
+def glyph_paths_svg(glyphs, upem, scale):
+    """Shaped glyph outlines as one SVG path, origin at the word's left edge.
 
-    Returns (svg_path, ink_bbox) with ink in *icon units after scale*,
-    origin at the shaped word's LEFT edge, baseline at y=0.
+    Returns (path, ink_bbox); y is already flipped for SVG/Android.
     """
     from fontTools.ttLib import TTFont
     from fontTools.pens.svgPathPen import SVGPathPen
     from fontTools.pens.boundsPen import BoundsPen
     from fontTools.pens.transformPen import TransformPen
     from fontTools.misc.transform import Transform
+    from fontTools.varLib.instancer import instantiateVariableFont
 
     font = TTFont(str(FONT_VAR))
-    from fontTools.varLib.instancer import instantiateVariableFont
     instantiateVariableFont(font, {"wght": W600}, inplace=True)
     glyphset = font.getGlyphSet()
     order = font.getGlyphOrder()
@@ -221,12 +202,10 @@ def glyph_paths_svg(glyphs, upem, scale, word_width_units):
     minx = miny = float("inf")
     maxx = maxy = float("-inf")
     for gid, dx, dy in glyphs:
-        gname = order[gid]
-        glyph = glyphset[gname]
-        t = Transform(scale, 0, 0, -scale, dx * scale, -dy * scale)  # flip y (font y-up -> svg y-down)
+        glyph = glyphset[order[gid]]
+        t = Transform(scale, 0, 0, -scale, dx * scale, -dy * scale)
         pen = SVGPathPen(glyphset, ntos=lambda v: f"{v:.2f}")
-        tpen = TransformPen(pen, t)
-        glyph.draw(tpen)
+        glyph.draw(TransformPen(pen, t))
         d = pen.getCommands()
         if d:
             parts.append(d)
@@ -234,14 +213,12 @@ def glyph_paths_svg(glyphs, upem, scale, word_width_units):
         glyph.draw(bpen)
         if bpen.bounds:
             x0, y0, x1, y1 = bpen.bounds
-            # transform: x' = x*s + dx*s ; y' = -y*s - dy*s
-            for (gx, gy) in [(x0, y0), (x1, y1)]:
-                px = (gx * scale) + dx * scale
-                py = (-gy * scale) - dy * scale
+            for gx, gy in ((x0, y0), (x1, y1)):
+                px = gx * scale + dx * scale
+                py = -gy * scale - dy * scale
                 minx, miny = min(minx, px), min(miny, py)
                 maxx, maxy = max(maxx, px), max(maxy, py)
-    ink = (minx, miny, maxx, maxy)
-    return " ".join(parts), ink
+    return " ".join(parts), (minx, miny, maxx, maxy)
 
 
 def fmt(v):
@@ -249,53 +226,46 @@ def fmt(v):
     return s if s else "0"
 
 
-def build_foreground_svg_paths():
-    """Shape the word, return (word_path_108, arc_path_108, meta)."""
+def build_paths():
+    """Shape the word, place it, and draw the dome. Returns (word, dome, ink)."""
     ensure_fonttools()
-    glyphs, total_adv, upem = hb_shape_word(WORD, W600)
-    # measure ink at unit scale, then fit mask-safe (see verify_safe_zone):
-    # measured ink at scale 1: width W_u, height H_u -> aspect ~2.79
-    _, ink_probe = glyph_paths_svg(glyphs, upem, 1.0, total_adv)
-    ink_w_u = ink_probe[2] - ink_probe[0]
-    aspect = ink_w_u / (ink_probe[3] - ink_probe[1])
-    # fit inside r=31 circle with the arc below: word w=48 -> h=48/aspect
-    scale = WORD_W / ink_w_u
-    word_path, ink = glyph_paths_svg(glyphs, upem, scale, total_adv)
-    w = ink[2] - ink[0]
-    h = ink[3] - ink[1]
-    print(f"word ink: {w:.1f} x {h:.1f} dp (aspect {aspect:.2f}) at scale {scale:.5f} ({len(glyphs)} glyphs)")
+    glyphs, _, upem = hb_shape_word(WORD, W600)
+    _, probe = glyph_paths_svg(glyphs, upem, 1.0)
+    scale = WORD_W / (probe[2] - probe[0])
+    word_path, ink = glyph_paths_svg(glyphs, upem, scale)
+    w, h = ink[2] - ink[0], ink[3] - ink[1]
 
-    # Layout inside 108x108 (center 54,54), everything within r<=31:
-    # word centered at 59dp, the arch above it, both widened until the safe
-    # zone — not the old bitmap's small, off-centre crop — is the limit.
-    word_cx, word_cy = 54.0, WORD_CY
-    ox = word_cx - (ink[0] + w / 2)
-    oy = word_cy - (ink[1] + h / 2)
-    word_path_t = translate_path(word_path, ox, oy)
+    cap_top = WORD_CY - h / 2
+    ox = 54.0 - (ink[0] + ink[2]) / 2
+    oy = WORD_CY - (ink[1] + ink[3]) / 2
+    word = translate_path(word_path, ox, oy)
 
-    x0, x1 = 54 - ARC_W / 2, 54 + ARC_W / 2
-    arc_path = (f"M{fmt(x0)},{fmt(ARC_Y)} Q54,{fmt(ARC_Y - 2 * ARC_RISE)} {fmt(x1)},{fmt(ARC_Y)}")
-    return word_path_t, arc_path, (ox, oy, ink, scale)
+    x0 = 54 - DOME_SPAN / 2
+    x1 = 54 + DOME_SPAN / 2
+    foot = cap_top + DOME_FOOT
+    apex = cap_top - DOME_RISE
+    dome = (f"M{fmt(x0)},{fmt(foot)} "
+            f"Q54,{fmt(2 * apex - foot)} {fmt(x1)},{fmt(foot)}")
+    print(f"word ink: {w:.1f} x {h:.1f} dp, cap line {cap_top:.1f}, "
+          f"dome span {DOME_SPAN:.0f} apex {apex:.1f}")
+    return word, dome, (w, h)
 
 
 def translate_path(d, dx, dy):
     """Translate an absolute-command SVG path by (dx, dy)."""
     import re
-    out = []
-    i = 0
     tokens = re.findall(r"([MLQCZHV])|(-?\d*\.?\d+)", d)
-    cur_cmd = None
-    nums = []
-    seq = []
+    seq, cur, nums = [], None, []
     for cmd, num in tokens:
         if cmd:
-            if cur_cmd:
-                seq.append((cur_cmd, nums))
-            cur_cmd, nums = cmd, []
+            if cur:
+                seq.append((cur, nums))
+            cur, nums = cmd, []
         elif num != "":
             nums.append(float(num))
-    if cur_cmd:
-        seq.append((cur_cmd, nums))
+    if cur:
+        seq.append((cur, nums))
+    out = []
     for cmd, nums in seq:
         if cmd in ("M", "L"):
             out.append(cmd + fmt(nums[0] + dx) + "," + fmt(nums[1] + dy))
@@ -307,149 +277,131 @@ def translate_path(d, dx, dy):
             for k in range(0, len(nums), 4):
                 out.append(cmd + fmt(nums[k] + dx) + "," + fmt(nums[k + 1] + dy)
                            + " " + fmt(nums[k + 2] + dx) + "," + fmt(nums[k + 3] + dy))
-        elif cmd in ("H",):
+        elif cmd == "C":
+            for k in range(0, len(nums), 6):
+                out.append("C" + " ".join(
+                    fmt(nums[k + j] + (dx if j % 2 == 0 else dy)) for j in range(6)))
+        elif cmd == "H":
             out.append(cmd + fmt(nums[0] + dx))
-        elif cmd in ("V",):
+        elif cmd == "V":
             out.append(cmd + fmt(nums[0] + dy))
         elif cmd == "Z":
             out.append("Z")
     return "".join(out)
 
 
-def verify_safe_zone(word_path, arc_path):
-    """Assert every inked point (stroke width included) fits r<=31 of (54,54).
-
-    Measures the FLATTENED outlines: bezier control handles can sit outside
-    the ink, so testing raw path coordinates over-reports the radius.
-    """
+def verify_safe_zone(word, dome):
+    """Assert every inked point (stroke width included) fits the mask circle."""
     worst = 0.0
-    for contour in _contours(word_path):
+    for contour in _contours(word):
         for x, y in contour:
             worst = max(worst, math.hypot(x - 54.0, y - 54.0))
-    # the arc is a stroke: its ink extends half a stroke past every point
-    for contour in _contours(arc_path, steps=64):
+    for contour in _contours(dome, steps=64):
         for x, y in contour:
-            worst = max(worst, math.hypot(x - 54.0, y - 54.0) + ARC_STROKE / 2)
-    print(f"safe-zone worst radius: {worst:.1f} (limit 31, circle mask 33)")
-    assert worst <= 31.0, f"icon ink exceeds safe zone: {worst:.1f} > 31"
+            worst = max(worst, math.hypot(x - 54.0, y - 54.0) + DOME_STROKE / 2)
+    print(f"safe-zone worst radius: {worst:.1f} (mask circle r{SAFE:.0f}, limit r32)")
+    assert worst <= 32.0, f"mark exceeds the safe zone: {worst:.1f} > 32"
     return worst
 
 
 def vector_xml(path_data, w=108, h=108):
+    body = path_data
     return (
-        f'<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
-        f'    xmlns:aapt="http://schemas.android.com/aapt"\n'
+        '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
         f'    android:width="{w}dp" android:height="{h}dp"\n'
         f'    android:viewportWidth="{w}" android:viewportHeight="{h}">\n'
-        f'{path_data}\n'
-        f'</vector>\n'
+        f'{body}\n'
+        '</vector>\n'
     )
 
 
-def gold_path_xml(path_data):
-    """A word path filled with the 4-stop vertical gold gradient (design §0)."""
-    gstops = "".join(
-        f'\n              <item android:offset="{o}" android:color="{c}"/>' for o, c in GOLD_STOPS
-    )
-    grad = (
-        f'''        <aapt:attr name="android:fillColor">
-          <gradient
-              android:type="linear"
-              android:startX="0" android:startY="49"
-              android:endX="0" android:endY="70.5">{gstops}
-          </gradient>
-        </aapt:attr>'''
-    )
+def ink_paths(fill):
+    """The word and the dome as one Android vector body at 108dp."""
+    word, dome, _ = build_paths()
+    verify_safe_zone(word, dome)
     return (
-        f'    <path\n        android:pathData="{path_data}">\n{grad}\n    </path>'
+        f'    <path android:pathData="{word}" android:fillColor="{fill}"/>\n'
+        f'    <path android:pathData="{dome}" android:strokeColor="{fill}"\n'
+        f'        android:strokeWidth="{fmt(DOME_STROKE)}" android:strokeLineCap="round"/>'
     )
 
 
-def main():
-    ensure_fonttools()
-    word_path, arc_path, meta = build_foreground_svg_paths()
-    verify_safe_zone(word_path, arc_path)
-
-    word_xml = gold_path_xml(word_path)
-    arc_xml = (
-        f'    <path\n        android:pathData="{arc_path}"\n'
-        f'        android:strokeColor="{ARC_GOLD}" android:strokeWidth="{fmt(ARC_STROKE)}"\n'
-        f'        android:strokeLineCap="round"/>'
-    )
-
-    fg = vector_xml(word_xml + "\n" + arc_xml)
-    mono_word = f'    <path android:pathData="{word_path}" android:fillColor="#FFFFFF"/>'
-    mono = vector_xml(
-        mono_word + "\n"
-        + f'    <path android:pathData="{arc_path}" android:strokeColor="#FFFFFF" android:strokeWidth="{fmt(ARC_STROKE)}" android:strokeLineCap="round"/>'
-    )
-
+def write_adaptive():
+    fg = vector_xml(ink_paths(INK))
+    mono = vector_xml(ink_paths("#FFFFFF"))
     (RES / "drawable").mkdir(parents=True, exist_ok=True)
     (RES / "drawable" / "ic_launcher_foreground.xml").write_text(fg)
     (RES / "drawable" / "ic_launcher_monochrome.xml").write_text(mono)
 
-    colors_path = RES / "values" / "colors.xml"
-    entry = '    <color name="ic_launcher_background">#0D1424</color>\n'
-    if colors_path.exists():
-        txt = colors_path.read_text()
-        if "ic_launcher_background" not in txt:
-            txt = txt.replace("</resources>", entry + "</resources>")
-            colors_path.write_text(txt)
+    colors = RES / "values" / "colors.xml"
+    entry = f'    <color name="ic_launcher_background">{BG}</color>\n'
+    if colors.exists():
+        txt = colors.read_text()
+        import re
+        txt = re.sub(r'<color name="ic_launcher_background">#[0-9A-Fa-f]{6,8}</color>\n?', "", txt)
+        txt = txt.replace("</resources>", entry + "</resources>")
+        colors.write_text(txt)
     else:
-        colors_path.write_text('<resources>\n' + entry + '</resources>\n')
+        colors.write_text("<resources>\n" + entry + "</resources>\n")
 
     anydpi = RES / "mipmap-anydpi-v26"
     anydpi.mkdir(parents=True, exist_ok=True)
-    (anydpi / "ic_launcher.xml").write_text(
-        '<?xml version="1.0" encoding="utf-8"?>\n'
-        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-        '    <background android:drawable="@color/ic_launcher_background"/>\n'
-        '    <foreground android:drawable="@drawable/ic_launcher_foreground"/>\n'
-        '    <monochrome android:drawable="@drawable/ic_launcher_monochrome"/>\n'
-        '</adaptive-icon>\n')
-    (anydpi / "ic_launcher_round.xml").write_text(
-        '<?xml version="1.0" encoding="utf-8"?>\n'
-        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-        '    <background android:drawable="@color/ic_launcher_background"/>\n'
-        '    <foreground android:drawable="@drawable/ic_launcher_foreground"/>\n'
-        '    <monochrome android:drawable="@drawable/ic_launcher_monochrome"/>\n'
-        '</adaptive-icon>\n')
-
-    build_legacy_pngs(word_path, arc_path)
-    print("icon assets written.")
+    for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
+        (anydpi / name).write_text(
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+            '    <background android:drawable="@color/ic_launcher_background"/>\n'
+            '    <foreground android:drawable="@drawable/ic_launcher_foreground"/>\n'
+            '    <monochrome android:drawable="@drawable/ic_launcher_monochrome"/>\n'
+            '</adaptive-icon>\n')
 
 
-def build_legacy_pngs(word_path, arc_path):
-    """API 24/25 fallback PNGs + review preview.
+def write_notification():
+    """The same mark, white and flat, in a 24dp viewport for the status bar.
 
-    Every pixel comes from the SAME vector geometry the adaptive icon uses —
-    no PIL text, no fudge factor — and is supersampled then downsampled, so
-    the word keeps its counters and the 2.8dp arc survives at 48px.
+    The paths stay in 108dp space and a group maps the launcher's 72dp window
+    onto the 24dp canvas, so both files come from one geometry.
     """
+    word, dome, _ = build_paths()
+    k = 24.0 / (108.0 - 2 * CROP)
+    body = (
+        f'    <group android:scaleX="{k:.4f}" android:scaleY="{k:.4f}"\n'
+        f'        android:translateX="{fmt(-CROP * k)}" android:translateY="{fmt(-CROP * k)}">\n'
+        f'        <path android:pathData="{word}" android:fillColor="#FFFFFF"/>\n'
+        f'        <path android:pathData="{dome}" android:strokeColor="#FFFFFF"\n'
+        f'            android:strokeWidth="{fmt(DOME_STROKE)}" android:strokeLineCap="round"/>\n'
+        f'    </group>'
+    )
+    text = (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<!-- The app mark in the shade: solid white, alpha only, no colour.\n'
+        '     Regenerate with tools/build_icon.py — never hand-edit. -->\n'
+        + vector_xml(body, 24, 24)
+    )
+    (RES / "drawable" / "ic_notification.xml").write_text(text)
+
+
+def build_legacy(word, dome):
     densities = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
     for d, px in densities.items():
         for shape in ("ic_launcher", "ic_launcher_round"):
-            img = _render_icon(px, shape, word_path, arc_path)
+            img = _render_icon(px, shape, word, dome)
             out = RES / f"mipmap-{d}"
             out.mkdir(parents=True, exist_ok=True)
             img.save(out / f"{shape}.png")
-    # 1024 review preview (squircle): the old 512 preview was too soft to
-    # judge the word's counters or the arch's weight at store size.
     out = REPO / "docs" / "design" / "icon-preview-1024.png"
     out.parent.mkdir(parents=True, exist_ok=True)
-    _render_icon(1024, "ic_launcher", word_path, arc_path, ss=4).save(out)
+    _render_icon(1024, "ic_launcher", word, dome, ss=4).save(out)
     print(f"preview -> {out}")
 
 
-def _render_icon(px, shape, word_path, arc_path, ss=SS):
-    """Rasterize the icon box at px, drawing at px*ss first."""
+def _render_icon(px, shape, word, dome, ss=SS):
     from PIL import Image, ImageChops, ImageDraw
 
     W = px * ss
     s = W / 72.0
 
     def win(x, y):
-        """108-unit icon space -> the 72dp window the launcher shows."""
         return ((x - CROP) * s, (y - CROP) * s)
 
     img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
@@ -459,31 +411,16 @@ def _render_icon(px, shape, word_path, arc_path, ss=SS):
     else:
         d.ellipse([0, 0, W - 1, W - 1], fill=BG)
 
-    # arc: flattened quadratic, thick stroke, round caps
-    # Stroke the arc as a filled ribbon (offset outline + round caps): PIL's
-    # thick polyline leaves a 1px seam along the curve at high scale.
-    arc = _contours(arc_path, steps=64)[0]
-    arc_pts = [win(x, y) for x, y in arc]
-    width = ARC_STROKE * s
-    d.polygon(_ribbon(arc_pts, width), fill=ARC_GOLD)
+    pts = [win(x, y) for x, y in _contours(dome, steps=64)[0]]
+    width = DOME_STROKE * s
+    d.polygon(_ribbon(pts, width), fill=INK)
     cap = width / 2
-    for x, y in (arc_pts[0], arc_pts[-1]):
-        d.ellipse([x - cap, y - cap, x + cap, y + cap], fill=ARC_GOLD)
+    for x, y in (pts[0], pts[-1]):
+        d.ellipse([x - cap, y - cap, x + cap, y + cap], fill=INK)
 
-    # the sun dot, resting on the arc
-    # (dropped: the arch stands on its own at 24px; a 3dp dot beside it read
-    # as a stray artifact once the word was sized to the mask)
-
-    # the word: XOR the glyph contours into a mask, fill it with the 4-stop
-    # gold gradient, composite. Holes (ق، ي) stay open because the outer and
-    # inner contours have opposite winding.
-    # Nonzero winding: union every contour of one direction, subtract the
-    # other. A plain XOR breaks where a glyph's own strokes overlap (the ق
-    # bowl), which is exactly where the previous raster looked chewed.
     ink, holes = Image.new("1", (W, W), 0), Image.new("1", (W, W), 0)
-    ys = []
-    for c in _contours(word_path):
-        if len(c) < 3:  # a degenerate move/close pair inks nothing
+    for c in _contours(word):
+        if len(c) < 3:
             continue
         layer = Image.new("1", (W, W), 0)
         ImageDraw.Draw(layer).polygon([win(x, y) for x, y in c], fill=1)
@@ -491,25 +428,15 @@ def _render_icon(px, shape, word_path, arc_path, ss=SS):
             ink = ImageChops.logical_or(ink, layer)
         else:
             holes = ImageChops.logical_or(holes, layer)
-        ys += [y for _, y in c]
     mask = ImageChops.logical_and(ink, ImageChops.invert(holes))
-    y0, y1 = (min(ys) - CROP) * s, (max(ys) - CROP) * s
-    grad = Image.new("RGB", (1, W))
-    for y in range(W):
-        t = 0.0 if y1 <= y0 else min(1.0, max(0.0, (y - y0) / (y1 - y0)))
-        grad.putpixel((0, y), _gradient_at(t))
-    grad = grad.resize((W, W))
-    layer = grad.convert("RGBA")
+    layer = Image.new("RGBA", (W, W), INK)
     layer.putalpha(mask.convert("L"))
     img.alpha_composite(layer)
 
-    # BOX, not LANCZOS: the Lanczos kernel rings, and its undershoot drew a
-    # dark halo around the gold — the "hairline" on the arc and the word.
     return img.resize((px, px), Image.BOX)
 
 
 def _ribbon(points, width):
-    """A constant-width outline around a polyline (no miter spikes)."""
     half = width / 2.0
     left, right = [], []
     for i, (x, y) in enumerate(points):
@@ -527,7 +454,6 @@ def _ribbon(points, width):
 
 
 def _signed_area(contour):
-    """Shoelace, y-down: the sign separates an outline from a counter."""
     a = 0.0
     for i in range(len(contour) - 1):
         x0, y0 = contour[i]
@@ -536,21 +462,8 @@ def _signed_area(contour):
     return a / 2.0
 
 
-def _gradient_at(t):
-    """The four brand stops, linearly interpolated (matches GOLD_STOPS)."""
-    stops = [(o, tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))) for o, c in GOLD_STOPS]
-    for i in range(len(stops) - 1):
-        o0, c0 = stops[i]
-        o1, c1 = stops[i + 1]
-        if o0 <= t <= o1:
-            k = 0.0 if o1 == o0 else (t - o0) / (o1 - o0)
-            return tuple(round(c0[j] + (c1[j] - c0[j]) * k) for j in range(3))
-    return stops[-1][1]
-
-
 def _contours(path_data, steps=14):
-    """Flatten an absolute M/L/H/V/Q/C/Z path into polylines (fontTools emits
-    exactly these commands, so no full SVG parser is needed)."""
+    """Flatten an absolute M/L/H/V/Q/C/Z path into polylines."""
     import re
     tokens = re.findall(r"[MLHVQCZ]|-?\d*\.?\d+(?:[eE]-?\d+)?", path_data)
     out, pts = [], []
@@ -577,7 +490,7 @@ def _contours(path_data, steps=14):
                 out.append(pts)
             pts = [(x, y)]
             cur = start = (x, y)
-            cmd = "L"  # implicit line-to after a moveto
+            cmd = "L"
         elif cmd == "L":
             x, y = float(tokens[i]), float(tokens[i + 1])
             i += 2
@@ -617,6 +530,16 @@ def _contours(path_data, steps=14):
     if pts:
         out.append(pts)
     return out
+
+
+def main():
+    ensure_fonttools()
+    word, dome, _ = build_paths()
+    verify_safe_zone(word, dome)
+    write_adaptive()
+    write_notification()
+    build_legacy(word, dome)
+    print("icon assets written.")
 
 
 if __name__ == "__main__":

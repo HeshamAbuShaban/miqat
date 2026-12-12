@@ -1,6 +1,5 @@
 <resources>
-    <color name="ic_launcher_background">#2B2C28</color>
-
+    
     <!-- THE WIDGET'S TOKENS — one source (the widget council, 2026-11-11:
          no hex literals in layouts, no drift between the files that used to
          each carry a copy). The widget follows state.display.darkTheme:
@@ -35,4 +34,5 @@
     <color name="miqat_widget_light_urgency_soon">#96500A</color>
     <color name="miqat_widget_light_urgency_imminent">#B3261E</color>
     <color name="miqat_widget_light_ground">#EFE9DF</color>
+                        <color name="ic_launcher_background">#F5F1E6</color>
 </resources>
