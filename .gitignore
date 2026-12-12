@@ -1,6 +1,7 @@
 # donor artifacts stay local (33MB APK + decompiles)
 donor/
 .gradle/
+.kotlin/
 build/
 app/build/
 local.properties
