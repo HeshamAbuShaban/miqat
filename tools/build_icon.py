@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Build the Miqat launcher icon from the LOCKED design (design-brief.md §0):
 
-    variant 2 — gold «الميقات» wordmark (Reem Kufi, wght 600) + thin day-arc
-    beneath with one gold point, on a deep-navy squircle.
+    the gold «الميقات» wordmark (Reem Kufi, wght 600) with a heavy arch
+    resting close above it, on the app's warm gray — redrawn from one vector
+    set instead of a cropped bitmap.
 
 Outputs (app/src/main/res):
   drawable/ic_launcher_foreground.xml   gold wordmark+arc+point, viewport 108
@@ -12,7 +13,7 @@ Outputs (app/src/main/res):
   mipmap-anydpi-v26/ic_launcher_round.xml
   mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png      legacy (API 24/25)
   mipmap-*/ic_launcher_round.png
-plus docs/design/icon-preview-512.png for human review.
+plus docs/design/icon-preview-1024.png for human review.
 
 Self-verifying: asserts every inked point of the foreground fits inside the
 66dp adaptive safe zone (r=33 from center, with 2dp margin), so circular
@@ -40,25 +41,23 @@ FONT_URL = ("https://files.pythonhosted.org/packages/py3/f/fonttools/"
 
 WORD = "الميقات"
 W600 = 600
-NAVY = "#0D1424"
+BG = "#2B2C28"          # the adaptive background colour, so the preview matches the device
 GOLD_STOPS = [(0.0, "#F8E7AE"), (0.45, "#EAC964"), (0.78, "#C9962E"), (1.0, "#A97B22")]
 ARC_GOLD = "#EAC964"
-POINT_CREAM = "#F8E7AE"
 # Drawn geometry. The raster used to paint the word with PIL text and a
 # 1.35 fudge factor, which is why the legacy icons bled to the edges; these
 # are the single source of truth for both the vectors and the rasters.
-WORD_W = 50.0          # ink width inside the 108 viewport (visible area is 72)
-WORD_CY = 47.0         # ink centre, a little above the box centre
-ARC_W = 42.0           # arc span
-ARC_Y = 71.0           # arc endpoints
-ARC_DROP = 6.0         # apex rise above the endpoints
-ARC_STROKE = 2.8       # 1.6dp vanished at 48px, 2.8dp survives
-POINT_R = 3.0          # the sun dot
+WORD_W = 55.0          # ink width inside the 108 viewport (visible area is 72)
+WORD_CY = 60.0         # ink centre, just below the box centre (the arch is on top)
+ARC_W = 56.0           # arch span — spans the word, ends on its cap line
+ARC_Y = 47.5           # arch endpoints, a breath above the word's cap line
+ARC_RISE = 12.5        # apex rise above the endpoints (the reference dome)
+ARC_STROKE = 4.2       # 3.0dp read as a hairline next to the pen weight
 # A launcher shows the middle 72dp of the 108dp adaptive layer. The legacy
 # rasters used to map 108dp onto the bitmap, so the word came out at 21px on
 # a 48px icon; they now use the same 72dp window the mask uses.
 CROP = 18.0
-SS = 6                 # supersampling factor for the legacy rasters
+SS = 8                 # supersampling factor for the legacy rasters
 
 
 def ensure_fonttools():
@@ -251,7 +250,7 @@ def fmt(v):
 
 
 def build_foreground_svg_paths():
-    """Shape the word, return (word_path_108, arc_path_108, point_cx_cy_r)."""
+    """Shape the word, return (word_path_108, arc_path_108, meta)."""
     ensure_fonttools()
     glyphs, total_adv, upem = hb_shape_word(WORD, W600)
     # measure ink at unit scale, then fit mask-safe (see verify_safe_zone):
@@ -267,18 +266,16 @@ def build_foreground_svg_paths():
     print(f"word ink: {w:.1f} x {h:.1f} dp (aspect {aspect:.2f}) at scale {scale:.5f} ({len(glyphs)} glyphs)")
 
     # Layout inside 108x108 (center 54,54), everything within r<=31:
-    # word centered at 45dp, arc beneath it with its sun dot resting on the
-    # apex. The old 1.6dp arc and 2.8dp dot turned into a grey smudge at mdpi.
+    # word centered at 59dp, the arch above it, both widened until the safe
+    # zone — not the old bitmap's small, off-centre crop — is the limit.
     word_cx, word_cy = 54.0, WORD_CY
     ox = word_cx - (ink[0] + w / 2)
     oy = word_cy - (ink[1] + h / 2)
     word_path_t = translate_path(word_path, ox, oy)
 
     x0, x1 = 54 - ARC_W / 2, 54 + ARC_W / 2
-    arc_path = (f"M{fmt(x0)},{fmt(ARC_Y)} Q54,{fmt(ARC_Y - 2 * ARC_DROP)} {fmt(x1)},{fmt(ARC_Y)}")
-    apex_y = ARC_Y - ARC_DROP
-    point = (54.0, apex_y - 3.2, POINT_R)  # sun resting on the arc
-    return word_path_t, arc_path, point, (ox, oy, ink, scale)
+    arc_path = (f"M{fmt(x0)},{fmt(ARC_Y)} Q54,{fmt(ARC_Y - 2 * ARC_RISE)} {fmt(x1)},{fmt(ARC_Y)}")
+    return word_path_t, arc_path, (ox, oy, ink, scale)
 
 
 def translate_path(d, dx, dy):
@@ -319,7 +316,7 @@ def translate_path(d, dx, dy):
     return "".join(out)
 
 
-def verify_safe_zone(word_path, arc_path, point):
+def verify_safe_zone(word_path, arc_path):
     """Assert every inked point (stroke width included) fits r<=31 of (54,54).
 
     Measures the FLATTENED outlines: bezier control handles can sit outside
@@ -333,7 +330,6 @@ def verify_safe_zone(word_path, arc_path, point):
     for contour in _contours(arc_path, steps=64):
         for x, y in contour:
             worst = max(worst, math.hypot(x - 54.0, y - 54.0) + ARC_STROKE / 2)
-    worst = max(worst, math.hypot(point[0] - 54, point[1] - 54) + point[2])
     print(f"safe-zone worst radius: {worst:.1f} (limit 31, circle mask 33)")
     assert worst <= 31.0, f"icon ink exceeds safe zone: {worst:.1f} > 31"
     return worst
@@ -359,8 +355,8 @@ def gold_path_xml(path_data):
         f'''        <aapt:attr name="android:fillColor">
           <gradient
               android:type="linear"
-              android:startX="0" android:startY="30"
-              android:endX="0" android:endY="56">{gstops}
+              android:startX="0" android:startY="49"
+              android:endX="0" android:endY="70.5">{gstops}
           </gradient>
         </aapt:attr>'''
     )
@@ -371,25 +367,21 @@ def gold_path_xml(path_data):
 
 def main():
     ensure_fonttools()
-    word_path, arc_path, point, meta = build_foreground_svg_paths()
-    verify_safe_zone(word_path, arc_path, point)
+    word_path, arc_path, meta = build_foreground_svg_paths()
+    verify_safe_zone(word_path, arc_path)
 
-    pcx, pcy, pr = point
     word_xml = gold_path_xml(word_path)
     arc_xml = (
         f'    <path\n        android:pathData="{arc_path}"\n'
         f'        android:strokeColor="{ARC_GOLD}" android:strokeWidth="{fmt(ARC_STROKE)}"\n'
-        f'        android:strokeLineCap="round"/>\n'
-        f'    <path\n        android:pathData="M{fmt(pcx - pr)},{fmt(pcy)}a{fmt(pr)},{fmt(pr)} 0 1,1 {fmt(2 * pr)},0a{fmt(pr)},{fmt(pr)} 0 1,1 {fmt(-2 * pr)},0"\n'
-        f'        android:fillColor="{POINT_CREAM}"/>'
+        f'        android:strokeLineCap="round"/>'
     )
 
     fg = vector_xml(word_xml + "\n" + arc_xml)
     mono_word = f'    <path android:pathData="{word_path}" android:fillColor="#FFFFFF"/>'
     mono = vector_xml(
         mono_word + "\n"
-        + f'    <path android:pathData="{arc_path}" android:strokeColor="#FFFFFF" android:strokeWidth="{fmt(ARC_STROKE)}" android:strokeLineCap="round"/>\n'
-        + f'    <path android:pathData="M{fmt(pcx - pr)},{fmt(pcy)}a{fmt(pr)},{fmt(pr)} 0 1,1 {fmt(2 * pr)},0a{fmt(pr)},{fmt(pr)} 0 1,1 {fmt(-2 * pr)},0" android:fillColor="#FFFFFF"/>'
+        + f'    <path android:pathData="{arc_path}" android:strokeColor="#FFFFFF" android:strokeWidth="{fmt(ARC_STROKE)}" android:strokeLineCap="round"/>'
     )
 
     (RES / "drawable").mkdir(parents=True, exist_ok=True)
@@ -423,11 +415,11 @@ def main():
         '    <monochrome android:drawable="@drawable/ic_launcher_monochrome"/>\n'
         '</adaptive-icon>\n')
 
-    build_legacy_pngs(word_path, arc_path, point)
+    build_legacy_pngs(word_path, arc_path)
     print("icon assets written.")
 
 
-def build_legacy_pngs(word_path, arc_path, point):
+def build_legacy_pngs(word_path, arc_path):
     """API 24/25 fallback PNGs + review preview.
 
     Every pixel comes from the SAME vector geometry the adaptive icon uses —
@@ -437,18 +429,19 @@ def build_legacy_pngs(word_path, arc_path, point):
     densities = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
     for d, px in densities.items():
         for shape in ("ic_launcher", "ic_launcher_round"):
-            img = _render_icon(px, shape, word_path, arc_path, point)
+            img = _render_icon(px, shape, word_path, arc_path)
             out = RES / f"mipmap-{d}"
             out.mkdir(parents=True, exist_ok=True)
             img.save(out / f"{shape}.png")
-    # 512 review preview (squircle)
-    out = REPO / "docs" / "design" / "icon-preview-512.png"
+    # 1024 review preview (squircle): the old 512 preview was too soft to
+    # judge the word's counters or the arch's weight at store size.
+    out = REPO / "docs" / "design" / "icon-preview-1024.png"
     out.parent.mkdir(parents=True, exist_ok=True)
-    _render_icon(512, "ic_launcher", word_path, arc_path, point, ss=4).save(out)
+    _render_icon(1024, "ic_launcher", word_path, arc_path, ss=4).save(out)
     print(f"preview -> {out}")
 
 
-def _render_icon(px, shape, word_path, arc_path, point, ss=SS):
+def _render_icon(px, shape, word_path, arc_path, ss=SS):
     """Rasterize the icon box at px, drawing at px*ss first."""
     from PIL import Image, ImageChops, ImageDraw
 
@@ -462,9 +455,9 @@ def _render_icon(px, shape, word_path, arc_path, point, ss=SS):
     img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     if shape == "ic_launcher":
-        d.rounded_rectangle([0, 0, W - 1, W - 1], radius=int(W * 0.229), fill=NAVY)
+        d.rounded_rectangle([0, 0, W - 1, W - 1], radius=int(W * 0.229), fill=BG)
     else:
-        d.ellipse([0, 0, W - 1, W - 1], fill=NAVY)
+        d.ellipse([0, 0, W - 1, W - 1], fill=BG)
 
     # arc: flattened quadratic, thick stroke, round caps
     # Stroke the arc as a filled ribbon (offset outline + round caps): PIL's
@@ -478,10 +471,8 @@ def _render_icon(px, shape, word_path, arc_path, point, ss=SS):
         d.ellipse([x - cap, y - cap, x + cap, y + cap], fill=ARC_GOLD)
 
     # the sun dot, resting on the arc
-    pcx, pcy, pr = point
-    r = pr * s
-    cx, cy = win(pcx, pcy)
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=POINT_CREAM)
+    # (dropped: the arch stands on its own at 24px; a 3dp dot beside it read
+    # as a stray artifact once the word was sized to the mask)
 
     # the word: XOR the glyph contours into a mask, fill it with the 4-stop
     # gold gradient, composite. Holes (ق، ي) stay open because the outer and
