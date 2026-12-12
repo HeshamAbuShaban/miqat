@@ -50,8 +50,10 @@ object NotificationPoster {
             Intent(context, AdhanService::class.java).apply { action = "app.miqat.action.STOP_ADHAN" },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        // the adhan SERVICE plays the audio; the channel stays silent so the
+        // call is never doubled by a channel ringtone
         return NotificationCompat.Builder(context, NotifyChannels.DIRECT)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(R.drawable.ic_notification_adhan)
             .setContentTitle("حان وقت $label")
             .setContentText("اضغط لعرض التفاصيل")
             .setColor(0xFFD4A857.toInt())
@@ -82,9 +84,10 @@ object NotificationPoster {
         val prefs = NotificationPrefsStore.load(context)
         val body = (if (citation != null) "$text\n$citation" else text) +
             (if (estimated) "\n" + ESTIMATED else "")
-        val builder = NotificationCompat.Builder(context, channelFor(kind))
+        val sound = !quiet && kind == NotifyKind.DIRECT && prefs.adhanSound
+        val builder = NotificationCompat.Builder(context, notifyChannel(context, kind, sound, false))
             .setColor(tintFor(kind, false))
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(iconFor(kind, iqama = false))
             .setContentTitle(titleFor(kind, label))
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -109,7 +112,8 @@ object NotificationPoster {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         builder.addAction(0, "المواقيت", infoIntent)
-        if (!quiet) builder.setDefaults(NotificationCompat.DEFAULT_SOUND)
+        // on API 26+ the channel owns the sound; this line covers API 24-25
+        if (sound) builder.setDefaults(NotificationCompat.DEFAULT_SOUND)
         try {
             nm.notify(notificationId(kind, slot), builder.build())
         } catch (_: SecurityException) {
@@ -142,8 +146,12 @@ object NotificationPoster {
             (if (estimated) "\n" + ESTIMATED else "") +
             (if (iqama) "\nإقامة الصلاة" else "") +
             (if (iqamaDelay > 0) "\nالإقامة بعد ${iqamaDelay} دقيقة" else "")
-        val builder = NotificationCompat.Builder(context, channelFor(kind))
-            .setSmallIcon(R.drawable.ic_notification)
+        val sound = !quiet && kind == NotifyKind.DIRECT && prefs.adhanSound
+        val vibrate = !quiet && kind == NotifyKind.DIRECT && !iqama && prefs.vibrate
+        val builder = NotificationCompat.Builder(
+            context, notifyChannel(context, kind, sound, vibrate, iqama),
+        )
+            .setSmallIcon(iconFor(kind, iqama))
             .setContentTitle(titleFor(kind, label))
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -181,12 +189,12 @@ object NotificationPoster {
         )
         builder.addAction(0, "المواقيت", infoIntent)
 
-        if (kind == NotifyKind.DIRECT && iqama) {
-            // the iqama is a call, not the adhan: a plain sound, no recitation
-            if (!quiet) builder.setDefaults(NotificationCompat.DEFAULT_SOUND)
-        } else if (kind == NotifyKind.DIRECT) {
-            if (!quiet && prefs.adhanSound) builder.setDefaults(NotificationCompat.DEFAULT_SOUND)
-            if (!quiet && prefs.vibrate) builder.setVibrate(longArrayOf(0, 400, 200, 400))
+        // On API 26+ the channel owns sound and vibration (see NotifyChannels).
+        // These compat calls cover API 24-25 only, and never fire without the
+        // user's opt-in.
+        if (sound) builder.setDefaults(NotificationCompat.DEFAULT_SOUND)
+        if (vibrate) builder.setVibrate(longArrayOf(0, 400, 200, 400))
+        if (kind == NotifyKind.DIRECT) {
             builder.setGroup(GROUP_DIRECT)
             if (prefs.fullScreenAlarm && !quiet && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 builder.setFullScreenIntent(contentIntent, true)
@@ -194,8 +202,6 @@ object NotificationPoster {
             }
         } else if (kind == NotifyKind.MOTIVATIONAL) {
             builder.setPriority(NotificationCompat.PRIORITY_LOW)
-        } else if (!quiet) {
-            builder.setDefaults(NotificationCompat.DEFAULT_SOUND)
         }
 
         // the motivational line rides along at the END of the other payloads
@@ -218,6 +224,24 @@ object NotificationPoster {
     /** A user-triggered preview — the same payload the real alarm posts. */
     fun preview(context: Context, kind: NotifyKind, label: String) {
         post(context, kind, if (label.isBlank()) "ذكرى" else label, 9)
+    }
+
+    /** The channel id for this post, on the silent base or an alert variant. */
+    private fun notifyChannel(
+        context: Context,
+        kind: NotifyKind,
+        sound: Boolean,
+        vibrate: Boolean,
+        iqama: Boolean = false,
+    ): String = NotifyChannels.idFor(context, channelFor(kind, iqama), sound, vibrate)
+
+    /** Each kind carries its own flat white silhouette. */
+    private fun iconFor(kind: NotifyKind, iqama: Boolean): Int = when {
+        iqama -> R.drawable.ic_notification_iqama
+        kind == NotifyKind.PREPARATORY -> R.drawable.ic_notification_preparatory
+        kind == NotifyKind.DIRECT -> R.drawable.ic_notification_adhan
+        kind == NotifyKind.REMINDER -> R.drawable.ic_notification_reminder
+        else -> R.drawable.ic_notification
     }
 
     private fun channelFor(kind: NotifyKind, iqama: Boolean = false): String {

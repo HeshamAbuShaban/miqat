@@ -1,7 +1,6 @@
 package app.miqat.core
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -27,7 +26,7 @@ import java.util.concurrent.TimeUnit
 class CountdownService : android.app.Service() {
 
     companion object {
-        const val CHANNEL = "miqat_countdown"
+        const val CHANNEL = NotifyChannels.COUNTDOWN
         const val NOTIFICATION_ID = 998
         const val ACTION_START = "app.miqat.action.COUNTDOWN_START"
         const val ACTION_STOP = "app.miqat.action.COUNTDOWN_STOP"
@@ -52,18 +51,9 @@ class CountdownService : android.app.Service() {
 
     override fun onCreate() {
         super.onCreate()
-        val nm = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL, "العدّاد الدائم", NotificationManager.IMPORTANCE_LOW,
-            ).apply {
-                description = "عدّاد مستمر للمتبقي إلى الموعد التالي"
-                setShowBadge(false)
-                enableVibration(false)
-                setSound(null, null)
-            }
-            nm.createNotificationChannel(channel)
-        }
+        // the silent LOW channel is owned by NotifyChannels, so the countdown
+        // can never be created with a sound by accident
+        NotifyChannels.ensure(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -125,8 +115,8 @@ class CountdownService : android.app.Service() {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
+        return NotificationCompat.Builder(this, NotifyChannels.COUNTDOWN)
+            .setSmallIcon(R.drawable.ic_notification_countdown)
             .setContentTitle(title)
             .setContentText(body)
             .setColor(0xFFD4A857.toInt())

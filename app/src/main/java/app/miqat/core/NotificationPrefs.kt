@@ -18,10 +18,15 @@ import android.content.SharedPreferences
 enum class NotifyKind { PREPARATORY, DIRECT, REMINDER, MOTIVATIONAL }
 
 data class NotificationPrefs(
-    /** Which kinds are enabled at all. */
+    /**
+     * Which kinds are enabled at all. Everything starts OFF: a fresh install
+     * must not chime, vibrate or wake a lock screen until the user asks for
+     * it. [NotificationPrefsStore.load] reads an absent key as the same false,
+     * so no stored state can quietly switch a kind back on.
+     */
     val kindEnabled: Map<NotifyKind, Boolean> = mapOf(
         NotifyKind.PREPARATORY to false,
-        NotifyKind.DIRECT to true,
+        NotifyKind.DIRECT to false,
         NotifyKind.REMINDER to false,
     ),
     /** Per-slot enable for the direct adhan (index 0..5 = fajr..isha). */
@@ -33,8 +38,8 @@ data class NotificationPrefs(
     /** Append the motivational text to other kinds' payloads (vs. standalone). */
     val motivationalAppended: Boolean = true,
     /** Standalone motivational notifications (fasting virtues, Islamic days). */
-    /** Play the adhan audio (vs. a plain notification). */
-    val adhanSound: Boolean = true,
+    /** Play the adhan audio (vs. a plain notification). Opt-in only. */
+    val adhanSound: Boolean = false,
     /** Which adhan pack to play (standard / maghrebi / haramayn). */
     val adhanPack: String = "standard",
     /** Which recording of the pack (each pack ships two). */
@@ -52,10 +57,10 @@ data class NotificationPrefs(
     val iqamaByPrayer: Map<String, Int> = emptyMap(),
     /** The always-on countdown notification. */
     val alwaysOnCountdown: Boolean = false,
-    /** Vibration on the direct adhan. */
-    val vibrate: Boolean = true,
-    /** Full-screen lockscreen intent (the alarm experience). */
-    val fullScreenAlarm: Boolean = true,
+    /** Vibration on the direct adhan. Opt-in only. */
+    val vibrate: Boolean = false,
+    /** Full-screen lockscreen intent (the alarm experience). Opt-in only. */
+    val fullScreenAlarm: Boolean = false,
     /** Keep a persistent countdown notification. */
     /** Quiet hours — notifications suppressed between these minutes (0..1439). */
     val quietFromMinute: Int = -1,
@@ -99,7 +104,9 @@ object NotificationPrefsStore {
             kindEnabled = NotifyKind.entries.associateWith { kind ->
                 p.getBoolean("kind_${kind.name}", defaults.kindOn(kind))
             },
-            directPerPrayer = (0..5).map { p.getBoolean("direct_$it", true) },
+            directPerPrayer = (0..5).map {
+                p.getBoolean("direct_$it", defaults.directPerPrayer.getOrElse(it) { true })
+            },
             preparatoryLeadMinutes = p.getInt("prep_lead", defaults.preparatoryLeadMinutes),
             reminderDelayMinutes = p.getInt("reminder_delay", defaults.reminderDelayMinutes),
             motivationalAppended = p.getBoolean("mot_appended", defaults.motivationalAppended),

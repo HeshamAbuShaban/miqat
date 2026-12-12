@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import android.util.Log
 import app.miqat.R
 import java.util.Calendar
@@ -34,20 +35,85 @@ object NotifyChannels {
     const val REMINDER = "miqat_reminder"
     const val COUNTDOWN = "miqat_countdown"
 
+    // A channel's sound, vibration and lights are FIXED when it is created.
+    // So the base ids are silent — no sound, no vibration, no lights, no
+    // badges — and an alert variant is created on first use, only after the
+    // user opts in. `setDefaults(DEFAULT_SOUND)` cannot raise a silent
+    // channel on API 26+; a second id can.
+    private const val SUFFIX_SOUND = "_sound"
+    private const val SUFFIX_VIBRATE = "_vibrate"
+    private const val SUFFIX_ALERT = "_alert"
+
     fun ensure(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        fun channel(id: String, name: String, importance: Int, description: String) {
-            val ch = NotificationChannel(id, name, importance)
-            ch.description = description
-            ch.setShowBadge(false)
-            nm.createNotificationChannel(ch)
+        silent(nm, PREPARATORY, "تنبيه تمهيدي", NotificationManager.IMPORTANCE_DEFAULT, "قبل الموعد بقليل")
+        silent(nm, DIRECT, "الأذان", NotificationManager.IMPORTANCE_DEFAULT, "عند دخول وقت الصلاة")
+        silent(nm, IQAMA, "الإقامة", NotificationManager.IMPORTANCE_DEFAULT, "النداء الثاني")
+        silent(nm, REMINDER, "تذكير", NotificationManager.IMPORTANCE_DEFAULT, "بعد الموعد")
+        silent(nm, COUNTDOWN, "العدّاد", NotificationManager.IMPORTANCE_LOW, "عدّاد دائم للمتبقي")
+    }
+
+    private fun silent(
+        nm: NotificationManager,
+        id: String,
+        name: String,
+        importance: Int,
+        description: String,
+    ) {
+        val ch = NotificationChannel(id, name, importance).apply {
+            this.description = description
+            setSound(null, null)
+            enableVibration(false)
+            enableLights(false)
+            setShowBadge(false)
         }
-        channel(PREPARATORY, "تنبيه تمهيدي", NotificationManager.IMPORTANCE_DEFAULT, "قبل الموعد بقليل")
-        channel(DIRECT, "الأذان", NotificationManager.IMPORTANCE_HIGH, "عند دخول وقت الصلاة")
-        channel(IQAMA, "الإقامة", NotificationManager.IMPORTANCE_DEFAULT, "النداء الثاني — صوت عادي")
-        channel(REMINDER, "تذكير", NotificationManager.IMPORTANCE_DEFAULT, "بعد الموعد")
-        channel(COUNTDOWN, "العدّاد", NotificationManager.IMPORTANCE_LOW, "عدّاد دائم للمتبقي")
+        nm.createNotificationChannel(ch)
+    }
+
+    /**
+     * The channel to post on: the silent base id, or the alert variant that
+     * matches the user's choice. Idempotent — re-creating an existing channel
+     * keeps its original settings.
+     */
+    fun idFor(context: Context, base: String, sound: Boolean, vibrate: Boolean): String {
+        if (!sound && !vibrate) return base
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return base
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return base
+        val suffix = when {
+            sound && vibrate -> SUFFIX_ALERT
+            sound -> SUFFIX_SOUND
+            else -> SUFFIX_VIBRATE
+        }
+        val id = base + suffix
+        val tuned = when {
+            sound && vibrate -> "صوت وهزاز"
+            sound -> "صوت"
+            else -> "هزاز"
+        }
+        val importance = if (base == DIRECT || base == IQAMA) {
+            NotificationManager.IMPORTANCE_HIGH
+        } else {
+            NotificationManager.IMPORTANCE_DEFAULT
+        }
+        val ch = NotificationChannel(id, "${nameOf(base)} — $tuned", importance).apply {
+            description = "نسخة مفعّلة يستطيع المستخدم إسكاتها من إعدادات النظام"
+            setShowBadge(false)
+            enableLights(false)
+            if (sound) setSound(Settings.System.DEFAULT_NOTIFICATION_URI, null) else setSound(null, null)
+            enableVibration(vibrate)
+            if (vibrate) vibrationPattern = longArrayOf(0, 400, 200, 400)
+        }
+        nm.createNotificationChannel(ch)
+        return id
+    }
+
+    private fun nameOf(base: String): String = when (base) {
+        PREPARATORY -> "تنبيه تمهيدي"
+        DIRECT -> "الأذان"
+        IQAMA -> "الإقامة"
+        REMINDER -> "تذكير"
+        else -> "العدّاد"
     }
 }
 
