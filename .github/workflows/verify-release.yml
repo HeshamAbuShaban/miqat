@@ -1,20 +1,23 @@
 name: verify-release
 
-# A perfect copy of the app, with the changelog and the notes that matter.
-# Every push to main and every manual run produces one downloadable bundle:
+# One downloadable copy of the app, with the changelog and the notes that
+# matter. Every push to main and every manual run produces:
 #   miqat-bundle/
 #     miqat-debug.apk
-#     CHANGELOG.md
-#     ROADMAP.md
-#     README.md
-#     DESIGN.md
-#     NOTES.md        (what this build contains + how it was verified)
+#     CHANGELOG.md  ROADMAP.md  README.md  DESIGN.md
+#     docs/                     (decisions, teardown, parity, journal)
+#     NOTES.md                  (commit, ref, date, gates, what changed)
+# A v* tag also publishes a GitHub Release with the APK attached.
 
 on:
   push:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+
+# gh release create needs to write a release on the repo.
+permissions:
+  contents: write
 
 jobs:
   verify-and-bundle:
@@ -34,19 +37,36 @@ jobs:
       - name: Build and unit tests
         run: gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon
 
+      # All five gates. The engine parity gate needs the local-only donor
+      # corpus, so here it prints one SKIPPED line; the run summary repeats it
+      # so a skipped parity check is visible, never silent.
       - name: Verification gates
         run: |
-          python3 -I tools/verify_engine.py
+          set -euo pipefail
+          python3 -I tools/verify_engine.py | tee engine-parity.log
           python3 -I tools/verify_tz.py
           python3 -I tools/verify_contrast.py
           python3 -I tools/verify_regressions.py
           bash tools/check_docs.sh
+          {
+            echo "### Verification gates"
+            if grep -q '^SKIPPED: donor corpus' engine-parity.log; then
+              echo "- engine parity: **SKIPPED** — donor corpus not present in CI"
+            else
+              echo "- engine parity: $(grep -m1 '^parity:' engine-parity.log)"
+            fi
+            echo "- timezone convention: passed"
+            echo "- WCAG AA contrast (dark + paper): passed"
+            echo "- 11 regression gates: passed"
+            echo "- docs freshness: passed"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Assemble the bundle (apk + changelog + notes)
+      - name: Assemble the bundle (apk + changelog + docs + notes)
         run: |
-          mkdir -p bundle/miqat-bundle
+          mkdir -p bundle/miqat-bundle/docs
           cp app/build/outputs/apk/debug/app-debug.apk bundle/miqat-bundle/miqat-debug.apk
           cp CHANGELOG.md ROADMAP.md README.md DESIGN.md bundle/miqat-bundle/
+          cp docs/*.md bundle/miqat-bundle/docs/
           {
             echo "# Miqat build notes"
             echo
@@ -56,7 +76,8 @@ jobs:
             echo
             echo "## Verified in CI"
             echo "- unit tests (:app:testDebugUnitTest)"
-            echo "- engine parity, timezone convention, WCAG AA contrast, 11 regression gates, docs freshness"
+            echo "- engine parity: $(grep -m1 '^SKIPPED: donor corpus' engine-parity.log || echo 'ran against the donor corpus')"
+            echo "- timezone convention, WCAG AA contrast, 11 regression gates, docs freshness: passed"
             echo
             echo "## This build"
             sed -n '1,60p' CHANGELOG.md
@@ -67,3 +88,21 @@ jobs:
           name: miqat-bundle
           path: bundle/miqat-bundle
           if-no-files-found: error
+
+      # A v* tag means a release: the APK is attached and the notes are that
+      # version's own CHANGELOG section.
+      - name: Publish the GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ver="${GITHUB_REF_NAME#v}"
+          notes="$RUNNER_TEMP/release-notes.md"
+          awk -v t="## $ver" 'index($0,t)==1{f=1; print; next} f && /^## /{exit} f' \
+            CHANGELOG.md > "$notes"
+          [ -s "$notes" ] || sed -n '1,40p' CHANGELOG.md > "$notes"
+          gh release create "$GITHUB_REF_NAME" \
+            bundle/miqat-bundle/miqat-debug.apk \
+            --title "Miqat ${GITHUB_REF_NAME}" \
+            --notes-file "$notes"

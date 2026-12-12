@@ -1,3 +1,34 @@
+## 2026-12-12 — quiet defaults, icon fidelity, and a delivery path that works
+
+No roadmap step: three defects the founder named directly.
+
+- **Quiet by default.** Every `NotifyKind` default is false, and so are
+  `adhanSound`, `vibrate` and `fullScreenAlarm`; `NotificationPrefsStore.load`
+  reads an absent key as the same false. `NotifyChannels` creates its five base
+  channels silent (no sound, no vibration, no lights, no badge) at the lowest
+  importance the kind needs, and creates an opted-in `_sound` / `_vibrate` /
+  `_alert` variant on first use, because API 26+ fixes a channel's sound at
+  creation and `setDefaults(DEFAULT_SOUND)` cannot raise it. The AdhanService
+  still starts only behind `adhanSound`; the cancel-and-rebuild sweep still
+  disarms a kind the moment it is switched off.
+- **Icon.** `tools/build_icon.py` now renders the rasters from the same vector
+  geometry as the adaptive foreground (flattened contours, nonzero winding,
+  metal gradient), at 6x supersample and a box downsample. The old rasters
+  painted PIL text with a 1.35 fudge factor and mapped 108dp onto the bitmap,
+  so the word bled to the edges of the 512 preview and came out at 21px on a
+  48px legacy icon; they now use the 72dp window the launcher actually shows.
+  Arc 1.6dp -> 2.8dp, sun 2.8dp -> 3.0dp, and five white notification
+  silhouettes (preparatory, adhan, iqama, reminder, countdown) join the shared
+  mark; each builder and the countdown service picks its own.
+- **CI.** `verify_engine.py` exits 0 with `SKIPPED: donor corpus not present`
+  when `donor/` is absent (it is gitignored), stays strict when it is present,
+  and the workflow prints the skip into the run summary. The workflow now also
+  copies `docs/`, attaches NOTES.md, and publishes a GitHub Release on `v*`
+  tags with the APK and that version's changelog section.
+
+All five gates pass locally (engine skipped, four real). Build: see the same
+session's verification line.
+
 ## 2026-12-06 — v4 session 2: the rim engine, and the screens the founder reviewed
 
 The founder rejected session 1 as too flat, then drove several rounds of review.

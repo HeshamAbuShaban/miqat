@@ -105,8 +105,14 @@ python3 -I tools/verify_regressions.py   # 11 gates: dead settings, seconds,
                                          # palette, citations, monoliths,
                                          # Hijri offset, light ink, widget theme,
                                          # touch targets, tiny type, stray colour
-bash tools/check_docs.sh                 # ladder + journal are current
+bash tools/check_docs.sh                # ladder + journal are current
 ```
+
+`donor/` is gitignored (33MB APK + decompiles), so a fresh clone and CI do not
+have the parity corpus. `verify_engine.py` then prints one line,
+`SKIPPED: donor corpus not present`, and exits 0; the CI run summary repeats
+that line so the skip is visible. With the corpus in place the gate keeps its
+strict pass/fail behaviour.
 
 ## Principles
 
