@@ -1,13 +1,13 @@
-name: verify-release
+name: release
 
-# One downloadable copy of the app, with the changelog and the notes that
-# matter. Every push to main and every manual run produces:
-#   miqat-bundle/
-#     Miqat-<version>-debug.apk
-#     CHANGELOG.md  ROADMAP.md  README.md  DESIGN.md
-#     docs/                     (decisions, teardown, parity, journal)
-#     NOTES.md                  (commit, ref, date, gates, what changed)
-# A v* tag also publishes a GitHub Release with the APK attached.
+# One way to ship: the APK, a tag, and a short release note. No docs bundle,
+# no artifact as the delivery channel. Every push to main tags the version in
+# app/build.gradle.kts and publishes the release; a manual run does the same.
+#
+#   v<versionName>  (created here, if it does not exist yet)
+#   Release: Miqat <versionName>
+#     Miqat-<versionName>-debug.apk
+#     notes = this version's own CHANGELOG section
 
 on:
   push:
@@ -15,15 +15,16 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
-# gh release create needs to write a release on the repo.
 permissions:
   contents: write
 
 jobs:
-  verify-and-bundle:
+  release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -41,7 +42,7 @@ jobs:
       # corpus, so here it prints one SKIPPED line; the run summary repeats it
       # so a skipped parity check is visible, never silent.
       - name: Verification gates
-        run: |
+        run: |-
           set -euo pipefail
           python3 -I tools/verify_engine.py | tee engine-parity.log
           python3 -I tools/verify_tz.py
@@ -57,53 +58,49 @@ jobs:
             fi
             echo "- timezone convention: passed"
             echo "- WCAG AA contrast (dark + paper): passed"
-            echo "- 11 regression gates: passed"
+            echo "- regression gates: passed"
             echo "- docs freshness: passed"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Assemble the bundle (apk + changelog + docs + notes)
-        run: |
-          mkdir -p bundle/miqat-bundle/docs
-          cp app/build/outputs/apk/debug/*.apk bundle/miqat-bundle/
-          ls bundle/miqat-bundle/*.apk
-          cp CHANGELOG.md ROADMAP.md README.md DESIGN.md bundle/miqat-bundle/
-          cp docs/*.md bundle/miqat-bundle/docs/
-          {
-            echo "# Miqat build notes"
-            echo
-            echo "- commit: ${GITHUB_SHA}"
-            echo "- ref: ${GITHUB_REF_NAME}"
-            echo "- built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            echo
-            echo "## Verified in CI"
-            echo "- unit tests (:app:testDebugUnitTest)"
-            echo "- engine parity: $(grep -m1 '^SKIPPED: donor corpus' engine-parity.log || echo 'ran against the donor corpus')"
-            echo "- timezone convention, WCAG AA contrast, 11 regression gates, docs freshness: passed"
-            echo
-            echo "## This build"
-            sed -n '1,60p' CHANGELOG.md
-          } > bundle/miqat-bundle/NOTES.md
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: miqat-bundle
-          path: bundle/miqat-bundle
-          if-no-files-found: error
-
-      # A v* tag means a release: the APK is attached and the notes are that
-      # version's own CHANGELOG section.
-      - name: Publish the GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
+        run: |-
           set -euo pipefail
-          ver="${GITHUB_REF_NAME#v}"
+          ver="$(sed -n 's/^val appVersionName = "\(.*\)"$/\1/p' app/build.gradle.kts | head -1)"
+          [ -n "$ver" ] || { echo "no appVersionName in app/build.gradle.kts"; exit 1; }
+          tag="v$ver"
+          apk="$(ls app/build/outputs/apk/debug/*.apk | head -1)"
+          echo "version $ver -> $apk"
+
+          # The notes are this version's CHANGELOG section, nothing more.
           notes="$RUNNER_TEMP/release-notes.md"
-          awk -v t="## $ver" 'index($0,t)==1{f=1; print; next} f && /^## /{exit} f' \
-            CHANGELOG.md > "$notes"
-          [ -s "$notes" ] || sed -n '1,40p' CHANGELOG.md > "$notes"
-          gh release create "$GITHUB_REF_NAME" \
-            bundle/miqat-bundle/*.apk \
-            --title "Miqat ${GITHUB_REF_NAME}" \
-            --notes-file "$notes"
+          awk -v t="## $ver" 'index($0,t)==1 {f=1; next} f && /^## / {exit} f' \
+            CHANGELOG.md | sed '/./,$!d' > "$notes"
+          if [ ! -s "$notes" ]; then
+            echo "CHANGELOG.md has no section for $ver" >&2
+            exit 1
+          fi
+
+          # The tag is made here, so a release always crosses to tags.
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "tag $tag already exists"
+          else
+            git tag "$tag"
+            git push origin "refs/tags/$tag"
+          fi
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$apk" --clobber
+            gh release edit "$tag" --notes-file "$notes"
+          else
+            gh release create "$tag" "$apk" \
+              --title "Miqat $ver — الميقات" \
+              --notes-file "$notes"
+          fi
+          {
+            echo "### Release"
+            echo "- tag: $tag"
+            echo "- asset: $(basename "$apk")"
+            echo "- notes: CHANGELOG.md §$ver"
+          } >> "$GITHUB_STEP_SUMMARY"
