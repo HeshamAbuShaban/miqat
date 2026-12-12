@@ -3,7 +3,7 @@ name: verify-release
 # One downloadable copy of the app, with the changelog and the notes that
 # matter. Every push to main and every manual run produces:
 #   miqat-bundle/
-#     miqat-debug.apk
+#     Miqat-<version>-debug.apk
 #     CHANGELOG.md  ROADMAP.md  README.md  DESIGN.md
 #     docs/                     (decisions, teardown, parity, journal)
 #     NOTES.md                  (commit, ref, date, gates, what changed)
@@ -64,7 +64,8 @@ jobs:
       - name: Assemble the bundle (apk + changelog + docs + notes)
         run: |
           mkdir -p bundle/miqat-bundle/docs
-          cp app/build/outputs/apk/debug/app-debug.apk bundle/miqat-bundle/miqat-debug.apk
+          cp app/build/outputs/apk/debug/*.apk bundle/miqat-bundle/
+          ls bundle/miqat-bundle/*.apk
           cp CHANGELOG.md ROADMAP.md README.md DESIGN.md bundle/miqat-bundle/
           cp docs/*.md bundle/miqat-bundle/docs/
           {
@@ -103,6 +104,6 @@ jobs:
             CHANGELOG.md > "$notes"
           [ -s "$notes" ] || sed -n '1,40p' CHANGELOG.md > "$notes"
           gh release create "$GITHUB_REF_NAME" \
-            bundle/miqat-bundle/miqat-debug.apk \
+            bundle/miqat-bundle/*.apk \
             --title "Miqat ${GITHUB_REF_NAME}" \
             --notes-file "$notes"

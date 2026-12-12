@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+/** One version string for the app, the APK file name and the release notes. */
+val appVersionName = "0.3.2"
+
 android {
     namespace = "app.miqat"
     compileSdk = 35
@@ -12,8 +15,8 @@ android {
         applicationId = "app.miqat"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 302
+        versionName = appVersionName
     }
 
     buildTypes {
@@ -28,6 +31,21 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+}
+
+/**
+ * The file a stranger downloads says what it is: Miqat-0.3.2-debug.apk, not
+ * app-debug.apk. One version string feeds the app, the file name and the
+ * release notes.
+ */
+android {
+    // AGP 8.7 still exposes the file name on the legacy variant output only.
+    applicationVariants.all {
+        outputs.all {
+            (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl)
+                .outputFileName = "Miqat-${appVersionName}-${buildType.name}.apk"
+        }
+    }
 }
 
 dependencies {
