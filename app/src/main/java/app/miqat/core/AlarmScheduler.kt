@@ -257,13 +257,19 @@ object AlarmScheduler {
             if (!duha.startHour.isNaN() && dAt > now) {
                 specs.add(AlarmSpec(NotifyKind.DIRECT, -1, "وقت الضحى", dAt))
             }
-            val sAt = epochFor(city, offset, now, sahar.startHour, isTomorrow = true)
-            if (!sahar.startHour.isNaN() && sAt > now) {
-                specs.add(AlarmSpec(NotifyKind.DIRECT, -2, "وقت الأسحار", sAt, estimated = true))
-            }
-            val tAt = epochFor(city, offset, now, night.lastThirdStartHour, isTomorrow = true)
-            if (!night.lastThirdStartHour.isNaN() && tAt > now) {
-                specs.add(AlarmSpec(NotifyKind.DIRECT, -3, "الثلث الأخير من الليل", tAt, estimated = true))
+            // The night windows fall in the small hours: ask for BOTH the
+            // city's today and tomorrow and let the "after now" test pick the
+            // next one. Asking only for tomorrow skipped tonight whenever the
+            // app was opened after midnight.
+            for (tomorrowNight in listOf(false, true)) {
+                val sAt = epochFor(city, offset, now, sahar.startHour, tomorrowNight)
+                if (!sahar.startHour.isNaN() && sAt > now) {
+                    specs.add(AlarmSpec(NotifyKind.DIRECT, -2, "وقت الأسحار", sAt, estimated = true))
+                }
+                val tAt = epochFor(city, offset, now, night.lastThirdStartHour, tomorrowNight)
+                if (!night.lastThirdStartHour.isNaN() && tAt > now) {
+                    specs.add(AlarmSpec(NotifyKind.DIRECT, -3, "الثلث الأخير من الليل", tAt, estimated = true))
+                }
             }
         }
 
@@ -273,10 +279,10 @@ object AlarmScheduler {
         // cancelled a key that was never scheduled, so switching a kind (or a
         // prayer, or the iqama) off could still leave its alarm armed.
         for (kind in NotifyKind.entries) {
-            for (slot in -10..9) {
+            for (variant in 0..79) {
                 val stale = PendingIntent.getBroadcast(
                     app,
-                    REQUEST_BASE + kind.ordinal * 10 + (slot + 1),
+                    REQUEST_BASE + kind.ordinal * 100 + variant,
                     Intent(app, AlarmReceiver::class.java).setAction(ACTION_ALARM),
                     PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
                 )
@@ -289,14 +295,44 @@ object AlarmScheduler {
 
         // quiet hours: the alarm still fires, but the notification stays silent
         val quiet = prefs.quietFromMinute >= 0
-        for (spec in specs) {
+        val seen = mutableSetOf<Int>()
+        var armed = 0
+        for (spec in specs.sortedBy { it.atMillis }) {
+            val code = requestCode(spec, dayIndex(spec.atMillis, offset))
+            // one key, one alarm: a second spec on the same key would replace
+            // the first and read as a double or as a missing alert
+            if (!seen.add(code)) {
+                Log.w(TAG, "duplicate key for ${spec.label} — skipped")
+                continue
+            }
             val inQuiet = quiet && quietActive(prefs, spec.atMillis, offset)
-            schedule(app, am, spec, canExact, inQuiet)
+            schedule(app, am, spec, code, canExact, inQuiet)
+            armed++
         }
-        Log.i(TAG, "scheduled ${specs.size} alarms (exact=$canExact)")
+        Log.i(TAG, "scheduled ${specs.size} alarms ($armed armed, exact=$canExact)")
     }
 
     private const val REQUEST_BASE = 9100
+
+    /**
+     * The PendingIntent key.
+     *
+     * It used to be `kind*10 + slot+1`, so the iqama (same slot as its own
+     * adhan) erased the adhan, tomorrow's alarm erased today's, and the fasting
+     * nudge (slot -10) landed inside the reminder's block. Four states per slot
+     * — today/tomorrow × plain/iqama — give 80 keys per kind, with no overlap.
+     */
+    private fun requestCode(spec: AlarmSpec, day: Int): Int =
+        REQUEST_BASE + spec.kind.ordinal * 100 + (spec.slot + 10) * 4 + day * 2 +
+            (if (spec.iqama) 1 else 0)
+
+    /** 0 for the city's today, 1 for tomorrow — the second key bit. */
+    private fun dayIndex(epoch: Long, offset: Double): Int {
+        val offsetMs = (offset * 3_600_000.0).toLong()
+        val today = Math.floorDiv(System.currentTimeMillis() + offsetMs, 86_400_000L)
+        val day = Math.floorDiv(epoch + offsetMs, 86_400_000L)
+        return (day - today).coerceIn(0L, 1L).toInt()
+    }
 
     /** Does the user want a nudge about this Islamic day? */
     private fun fastingDayMatches(prefs: NotificationPrefs, h: IslamicDay): Boolean {
@@ -319,7 +355,12 @@ object AlarmScheduler {
     }
 
     private fun schedule(
-        context: Context, am: AlarmManager, spec: AlarmSpec, canExact: Boolean, quiet: Boolean,
+        context: Context,
+        am: AlarmManager,
+        spec: AlarmSpec,
+        code: Int,
+        canExact: Boolean,
+        quiet: Boolean,
     ) {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = ACTION_ALARM
@@ -332,7 +373,7 @@ object AlarmScheduler {
         }
         val pi = PendingIntent.getBroadcast(
             context,
-            REQUEST_BASE + spec.kind.ordinal * 10 + (spec.slot + 1),
+            code,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -357,108 +398,20 @@ object AlarmScheduler {
         isTomorrow: Boolean,
     ): Long {
         if (hourOfDay.isNaN()) return 0L
-        val (y, m, d) = cityDateOf(city, offset, now)
-        val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+        // The city wall clock is UTC + a fixed offset. Floor to the city's own
+        // midnight, add the whole hour, then come back to epoch. The old code
+        // added the hour to a UTC midnight and "corrected" the date afterwards,
+        // which could hand two windows the same instant.
+        val offsetMs = (offset * 3_600_000.0).toLong()
+        val wallNow = now + offsetMs
+        val midnight = Math.floorDiv(wallNow, 86_400_000L) * 86_400_000L
         val dayShift = if (isTomorrow) 86_400_000L else 0L
-        val midnightUtc = (now + dayShift) - (((now + dayShift) / 1000) % 86_400) * 1000
-        cal.timeInMillis = midnightUtc + (hourOfDay * 3_600_000.0).toLong()
-        // convert the city wall clock to epoch: wall = utc + offset
-        var epoch = cal.timeInMillis - (offset * 3_600_000.0).toLong()
-        // keep the same Y/M/D in the city frame
-        val check = cityDateOf(city, offset, epoch)
-        if (check != Triple(y, m, d)) {
-            // the wall clock belongs to the other day — recompute from the date
-            val c2 = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-            val ymd = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
-                clear(); set(check.first, check.second - 1, check.third)
-            }
-            c2.timeInMillis = ymd.timeInMillis + (hourOfDay * 3_600_000.0).toLong()
-            epoch = c2.timeInMillis - (offset * 3_600_000.0).toLong()
-        }
-        return epoch
+        return midnight + dayShift + (hourOfDay * 3_600_000.0).toLong() - offsetMs
     }
 
     private fun cityDateOf(city: City, offset: Double, epoch: Long): Triple<Int, Int, Int> {
         val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
         cal.timeInMillis = epoch + (offset * 3_600_000.0).toLong()
         return Triple(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
-    }
-}
-
-/** Fires the scheduled notification and re-arms the following ones. */
-class AlarmReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        NotifyChannels.ensure(context)
-        val kind = NotifyKind.valueOf(intent.getStringExtra("kind") ?: NotifyKind.DIRECT.name)
-        val label = intent.getStringExtra("label") ?: "الموعد"
-        val slot = intent.getIntExtra("slot", -1)
-        val quiet = intent.getBooleanExtra("quiet", false)
-        val estimated = intent.getBooleanExtra("estimated", false)
-        val iqama = intent.getBooleanExtra("iqama", false)
-        if (kind == NotifyKind.REMINDER) {
-            // the reminder carries the dhikr (with its verified citation)
-            val payload = NotificationPoster.reminderPayload(context, slot)
-            if (payload != null) {
-                NotificationPoster.postWithText(
-                    context, kind, label, slot, quiet, payload.first, payload.second, estimated,
-                )
-            } else {
-                NotificationPoster.post(context, kind, label, slot, quiet, estimated)
-            }
-        } else {
-            NotificationPoster.post(context, kind, label, slot, quiet, estimated, iqama)
-        }
-        // the widget counts down to the NEXT prayer — at the moment a prayer
-        // arrives, that next one changes
-        try {
-            app.miqat.ui.widget.MiqatWidgetProvider.refresh(context)
-        } catch (e: Exception) {
-            // a widget must never break a notification
-        }
-
-        // the adhan itself: a foreground service so it is heard with the phone
-        // in a pocket — but NOT for the iqama (a second call is not an adhan:
-        // the recitation used to play twice per prayer)
-        if (kind == NotifyKind.DIRECT && !quiet && !iqama) {
-            val prefs = NotificationPrefsStore.load(context)
-            if (prefs.adhanSound) {
-                try {
-                    val svc = Intent(context, AdhanService::class.java).apply {
-                        putExtra("slot", slot)
-                        putExtra("label", label)
-                        putExtra("pack", prefs.adhanPack)
-                        putExtra("version", prefs.adhanVersion)
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        context.startForegroundService(svc)
-                    } else {
-                        context.startService(svc)
-                    }
-                } catch (e: Exception) {
-                    Log.w("MiqatAlarm", "adhan service failed: ${e.message}")
-                }
-            }
-        }
-        // keep the chain alive
-        AlarmScheduler.reschedule(context)
-    }
-}
-
-/** Re-arms after boot, time change, timezone change — the donor's list. */
-class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED,
-            Intent.ACTION_TIME_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED,
-            Intent.ACTION_DATE_CHANGED -> AlarmScheduler.reschedule(context)
-            else -> {}
-        }
-        // the widget's minute tick is armed here as well: after a reboot the
-        // countdown would otherwise stand still until the app is opened
-        if (intent.action != null) {
-            app.miqat.ui.widget.MiqatWidgetProvider.armAndRefresh(context)
-        }
     }
 }

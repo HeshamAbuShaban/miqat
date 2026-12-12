@@ -1,6 +1,5 @@
 package app.miqat.core
 
-import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -24,49 +23,6 @@ object NotificationPoster {
 
     /** The ongoing notification the adhan service owns. */
     const val ADHAN_NOTIFICATION_ID = 999
-
-    /**
-     * The adhan notification: the lock-screen full-screen intent opens the
-     * alarm screen, and a stop action silences the call.
-     */
-    fun buildAdhanNotification(
-        context: Context,
-        slot: Int,
-        label: String,
-    ): android.app.Notification {
-        NotifyChannels.ensure(context)
-        val prefs = NotificationPrefsStore.load(context)
-        val full = PendingIntent.getActivity(
-            context, slot + 1,
-            Intent(context, app.miqat.ui.AlarmActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra("slot", slot)
-                putExtra("label", label)
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val stop = PendingIntent.getService(
-            context, slot + 50,
-            Intent(context, AdhanService::class.java).apply { action = "app.miqat.action.STOP_ADHAN" },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        // the adhan SERVICE plays the audio; the channel stays silent so the
-        // call is never doubled by a channel ringtone
-        return NotificationCompat.Builder(context, NotifyChannels.DIRECT)
-            .setSmallIcon(R.drawable.ic_notification_adhan)
-            .setContentTitle("حان وقت $label")
-            .setContentText("اضغط لعرض التفاصيل")
-            .setColor(0xFFD4A857.toInt())
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setOngoing(true)
-            .setAutoCancel(false)
-            .setContentIntent(full)
-            .setFullScreenIntent(full, true)
-            .addAction(0, "إيقاف", stop)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .build()
-    }
 
     /** Posts a notification whose body carries a text and its citation. */
     fun postWithText(
@@ -138,6 +94,13 @@ object NotificationPoster {
         val prefs = NotificationPrefsStore.load(context)
         val motivational = motivationalText(context)
 
+        // When the adhan service plays, it owns the notification AND the only
+        // full-screen intent. A second notification for the same moment
+        // doubled the tray, the sound and the alarm screen.
+        val servicePlays = kind == NotifyKind.DIRECT && !iqama && !quiet &&
+            slot in 0..5 && prefs.adhanSound
+        if (servicePlays) return
+
         // the iqama belongs to the adhan notification too, not only to its own
         val iqamaDelay =
             if (kind == NotifyKind.DIRECT && !iqama && slot in 0..5) prefs.iqamaForIndex(slot)
@@ -196,7 +159,11 @@ object NotificationPoster {
         if (vibrate) builder.setVibrate(longArrayOf(0, 400, 200, 400))
         if (kind == NotifyKind.DIRECT) {
             builder.setGroup(GROUP_DIRECT)
-            if (prefs.fullScreenAlarm && !quiet && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val nm = context.getSystemService(NotificationManager::class.java)
+            val allowed = Build.VERSION.SDK_INT < 34 || nm == null || nm.canUseFullScreenIntent()
+            if (prefs.fullScreenAlarm && allowed && !quiet &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+            ) {
                 builder.setFullScreenIntent(contentIntent, true)
                 builder.setCategory(NotificationCompat.CATEGORY_ALARM)
             }

@@ -30,7 +30,7 @@ class AdhanService : Service() {
         val pack = intent?.getStringExtra("pack") ?: AdhanPlayer.PACK_STANDARD
         val version = intent?.getIntExtra("version", 1) ?: 1
 
-        val notification = NotificationPoster.buildAdhanNotification(this, slot, label)
+        val notification = AdhanNotification.build(this, slot, label)
         startForeground(NotificationPoster.ADHAN_NOTIFICATION_ID, notification)
 
         // yield to a call: when the audio focus is lost (a call, an alarm), we

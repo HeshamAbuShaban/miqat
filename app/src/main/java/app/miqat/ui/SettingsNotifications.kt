@@ -98,7 +98,9 @@ fun NotificationsSection(state: AppState, fmt: Fmt) {
         )
     }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Space.lg)) {
-        SettingsScreenTitle("الإشعارات", "أربعة أنواع: تمهيدية · مباشرة · تذكيرية · تحفيزية")
+        SettingsScreenTitle("الإشعارات", "اختر ما يصل إليك ومتى — بلا مفاجآت")
+        AlertReadiness(context) { ensurePermission { } }
+        SectionLabel("أنواع التنبيه", Modifier.padding(horizontal = 0.dp))
         ToggleRow(
             "تمهيدية",
             "تنبيه قبل الموعد بـ ${fmt.n(n.preparatoryLeadMinutes)} دقيقة",
@@ -174,12 +176,12 @@ fun NotificationsSection(state: AppState, fmt: Fmt) {
         }
         Divider(Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
         ToggleRow(
-            "المحتوى التحفيزي مرفق بالإشعارات الأخرى",
-            "يظهر آخر المحتوى المقدم مع الإشعار المباشر",
+            "أضف التذكير مع بقية الإشعارات",
+            "يأتي في آخر نص الإشعار",
             n.motivationalAppended,
         ) { v -> state.updateNotifications(n.copy(motivationalAppended = v)) }
         Divider(Modifier.padding(horizontal = Space.lg, vertical = Space.md))
-        SectionLabel("الأذان لكل صلاة", Modifier.padding(horizontal = Space.lg))
+        SectionLabel("الصلوات التي يصل تنبيهها", Modifier.padding(horizontal = Space.lg))
         PRAYER_NAMES.forEachIndexed { i, name ->
             ToggleRow(
                 name,
@@ -193,19 +195,23 @@ fun NotificationsSection(state: AppState, fmt: Fmt) {
         Divider(Modifier.padding(horizontal = Space.lg, vertical = Space.md))
         // previews («معاينة» — the setting must show its consequence before you
         // keep it; the sound/vibration you hear here is the one you will get)
-        NavRow("معاينة الأذان", "صوت واهتزاز وقناة الإشعار المباشر", onClick = {
+        NavRow("اسمع الأذان الآن", "تسمع ما سيسمعه الهاتف عند الموعد", onClick = {
             ensurePermission {
                 app.miqat.core.NotificationPoster.preview(context, NotifyKind.DIRECT, "الظهر")
             }
         })
         Divider(Modifier.padding(horizontal = Space.lg))
-        NavRow("معاينة التذكير", "ما يصل بعد الموعد", onClick = {
+        NavRow("اسمع التذكير الآن", "ما يصل بعد الموعد", onClick = {
             app.miqat.core.NotificationPoster.preview(context, NotifyKind.REMINDER, "الظهر")
         })
         Divider(Modifier.padding(horizontal = Space.lg))
-        ToggleRow("صوت الأذان", null, n.adhanSound) { v -> state.updateNotifications(n.copy(adhanSound = v)) }
+        ToggleRow(
+            "تشغيل الأذان بالصوت",
+            if (n.adhanSound) "يُسمَع الأذان كاملاً عند الموعد" else "يصل تنبيه صامت فقط",
+            n.adhanSound,
+        ) { v -> state.updateNotifications(n.copy(adhanSound = v)) }
         NavRow(
-            "صلاة الإقامة",
+            "الإقامة بعد الأذان",
             if (n.iqamaMinutes <= 0) "معطّلة" else "بعد ${fmt.n(n.iqamaMinutes)} دقيقة من الأذان",
             onClick = {
                 val options = intArrayOf(0, 10, 15, 20, 30)
@@ -247,13 +253,17 @@ fun NotificationsSection(state: AppState, fmt: Fmt) {
         }
         Divider(Modifier.padding(horizontal = Space.lg))
         NavRow(
-            "إذن البطارية",
-            "يمنع النظام من إيقاف التنبيهات",
+            "منع النظام من إيقاف التنبيهات",
+            "مفيد إذا كان الهاتف يوفّر الطاقة على حساب المواعيد",
             onClick = { app.miqat.core.CountdownController.openBatterySettings(context) },
         )
         Divider(Modifier.padding(horizontal = Space.lg))
-        ToggleRow("الاهتزاز", null, n.vibrate) { v -> state.updateNotifications(n.copy(vibrate = v)) }
-        ToggleRow("إشعار ملء الشاشة", "تنبيه يوقف الساعة بنقرة", n.fullScreenAlarm) { v -> state.updateNotifications(n.copy(fullScreenAlarm = v)) }
+        ToggleRow("اهتزاز مع التنبيه", null, n.vibrate) { v -> state.updateNotifications(n.copy(vibrate = v)) }
+        ToggleRow(
+            "شاشة تنبيه كاملة",
+            "تُفتح على شاشة القفل وفيها زر إيقاف",
+            n.fullScreenAlarm,
+        ) { v -> state.updateNotifications(n.copy(fullScreenAlarm = v)) }
         ToggleRow(
             "ساعات الهدوء",
             if (n.quietFromMinute < 0) "معطّلة" else
