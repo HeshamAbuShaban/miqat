@@ -33,6 +33,7 @@ never needed for its core job.
 | **Ministry-grade accuracy** | the time engine is a faithful, fully-decoded rebuild of a proven production prayer app's engine, then verified against its own official-timetable corpus — **87.8% @ ±1 min across 21 calculation methods** (100% on some), with the donor's seasonal-correction layer decoded and re-implemented ([engine-parity.md](docs/engine-parity.md)) |
 | **Own time-zone database** | historical tz table shipped in-app — correct times on old devices, no ICU surprises |
 | **Beyond prayer times** | Islamic-day engine: Eid, Arafah, Ashura, white days, Ramadan boundaries, night thirds (أثلاث الليل), voluntary-fasting reminders — all computed offline |
+| **Quiet in prayer** | «سكينة الصلاة»: the phone silences itself (system Do Not Disturb) from the adhan for a chosen time, then restores the previous mode; optional night quiet from Isha to Fajr for sleep. The alarm clock and the app's own adhan stay audible ([prayer-quiet.md](docs/prayer-quiet.md)) |
 | **Modern, kind UI** | Jetpack Compose, RTL-first (Arabic typography first-class). One neumorphic material (v4): charcoal or cream paper, no card fills, depth from a soft rim only, and the light source rotates with the sun's phase. Full accessibility — where the donor app stopped short |
 | **Widgets that tell the truth** | a full 4×2 widget and a compact 2×1 widget, both following the app theme, drawing the real prayer arc at the real times; minute-only by design (RemoteViews cannot keep seconds true) |
 | **Battery-kind scheduling** | exact alarms + re-arm receivers, no always-on foreground service, opt-in countdown notification |
@@ -69,18 +70,33 @@ never needed for its core job.
   row's true date, and a saved-position story on the roadmap.
 - **Notifications**: exact alarms with cancel-and-rebuild on every change, so
   turning something off actually disarms it; the adhan Stop action stops; the
-  countdown has one cancellable chain; quiet hours are silent.
+  countdown has one cancellable chain; quiet hours are silent. Everything
+  starts off: nothing rings, vibrates or wakes the lock screen until asked.
+- **Quiet in prayer**: «سكينة الصلاة» asks the system for Do Not Disturb at
+  each chosen prayer's adhan (10–60 minutes, default 25), restores the user's
+  previous mode afterwards, and leaves a hand-set mode alone. It needs the
+  system's Do Not Disturb access, granted once by the user. «سكون الليل» keeps
+  the phone quiet from Isha to Fajr.
+- **First run**: one welcome screen explains the offline-computed times, the
+  silent defaults, «سكينة الصلاة» and its permission, the rest of the app, and
+  the missing internet permission. It shows once and reopens from Settings.
+- **Release**: every push to `main` tags `v<versionName>` and publishes one
+  GitHub release with `Miqat-<version>-debug.apk` and that version's
+  CHANGELOG section as its notes.
 - **Sources**: every religious text carries a verified citation or is
   withheld. The app points readers to the lessons of الشيخ عبد العزيز بن باز
   والشيخ محمد بن صالح العثيمين, and to الدرر السنية والإسلام سؤال وجواب.
-- **Brand**: the الميقات wordmark on the launcher, in brass on charcoal.
+- **Brand**: the founder's mark — the الميقات wordmark with a thick dome,
+  black ink on cream — on the launcher, and the same mark as the status-bar
+  notification icon.
 
 The full ladder lives in [ROADMAP.md](ROADMAP.md); decisions in
 [docs/decisions.md](docs/decisions.md); the reverse-engineering teardown in
 [docs/TEARDOWN.md](docs/TEARDOWN.md); the engine parity report in
 [docs/engine-parity.md](docs/engine-parity.md); the design brief in
 [docs/design-brief.md](docs/design-brief.md); the design system every agent
-must read in [DESIGN.md](DESIGN.md); what changed in
+must read in [DESIGN.md](DESIGN.md); the prayer-time silence study in
+[docs/prayer-quiet.md](docs/prayer-quiet.md); what changed in
 [CHANGELOG.md](CHANGELOG.md); the store copy in
 [docs/store-listing.md](docs/store-listing.md).
 
@@ -95,7 +111,7 @@ $HOME/gradle-8.10.2/bin/gradle :app:assembleDebug :app:testDebugUnitTest
 
 ### Verification gates
 
-Every UI change must leave these green (144 unit tests at last run):
+Every UI change must leave these green (151 unit tests at last run):
 
 ```bash
 python3 -I tools/verify_engine.py        # donor-engine parity, 87.78% @ ±1m
