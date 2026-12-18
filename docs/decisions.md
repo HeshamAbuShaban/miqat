@@ -1,3 +1,19 @@
+## 2026-12-18 — «سكينة الصلاة»: the phone silences itself in prayer
+
+- Founder's ask: during prayer the phone's ringer must become limited and
+  quiet so people in the mosque are not disturbed; study it, suggest, and
+  explain it from first use along with other early things to know.
+- Mechanism: the system's Do Not Disturb through `ACCESS_NOTIFICATION_POLICY`
+  (user-granted), `setInterruptionFilter` with ALARMS (silent, alarm clock
+  still rings) or PRIORITY, previous mode saved once and restored only if the
+  user did not change it by hand. No audio-stream or ringer-mode poking.
+- Windows: adhan → chosen minutes (default 25, 10–60), clamped at the next of
+  the six times; touching windows merge; optional night quiet Isha → Fajr.
+  Rules are pure and unit-tested (`PrayerQuietRulesTest`).
+- First run: `WelcomeScreen` shown once (`welcome_seen`) and reachable again
+  from Settings → «التعريف بالتطبيق».
+- Design/limits: `docs/prayer-quiet.md`.
+
 ## 2026-11-12 — Unslop: the chrome goes neutral-warm, the strokes become hairlines
 
 The founder rejected the blue cast and the strokes («the blue is shit … the

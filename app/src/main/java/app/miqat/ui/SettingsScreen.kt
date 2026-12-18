@@ -87,6 +87,12 @@ fun SettingsScreen(
             onClick = { onOpen(SettingsRoute.Awareness) },
         )
         Divider(Modifier.padding(horizontal = Space.lg))
+        NavRow(
+            "سكينة الصلاة",
+            "الهاتف صامت وقت الصلاة — بلا إزعاج في المسجد",
+            onClick = { onOpen(SettingsRoute.PrayerQuiet) },
+        )
+        Divider(Modifier.padding(horizontal = Space.lg))
 
         SectionLabel("العرض", Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
         NavRow(
@@ -112,6 +118,12 @@ fun SettingsScreen(
 
         SectionLabel("عن الميقات", Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
         NavRow("عن الميقات", "الإصدار · المحرك · الرخص", onClick = { onOpen(SettingsRoute.About) })
+        Divider(Modifier.padding(horizontal = Space.lg))
+        NavRow(
+            "التعريف بالتطبيق",
+            "ما يهمّك أن تعرفه من أول تشغيل",
+            onClick = { onOpen(SettingsRoute.Welcome) },
+        )
         Spacer(Modifier.height(Space.xl))
     }
 }
@@ -158,7 +170,7 @@ fun methodNameAr(id: String): String = when (id) {
 }
 
 /** The routes the settings tree opens. */
-enum class SettingsRoute { Location, Verify, Calculation, Notifications, Adhan, Awareness, Indicators, Calendar, Appearance, About }
+enum class SettingsRoute { Location, Verify, Calculation, Notifications, Adhan, Awareness, Indicators, Calendar, Appearance, About, PrayerQuiet, Welcome }
 
 @Composable
 fun SettingsScreenTitle(text: String, subtitle: String? = null) {

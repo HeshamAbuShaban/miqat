@@ -22,7 +22,7 @@
 200 app/src/main/java/app/miqat/ui/SunnahScreen.kt
 174 app/src/test/java/app/miqat/core/ParityFixtures.kt
 180 app/src/main/java/app/miqat/ui/DayRail.kt
-184 app/src/main/java/app/miqat/ui/SettingsScreen.kt
+192 app/src/main/java/app/miqat/ui/SettingsScreen.kt
 185 app/src/main/java/app/miqat/ui/AlarmActivity.kt
 186 app/src/main/java/app/miqat/core/PrayerTimes.kt
 19 app/src/test/java/app/miqat/core/PrayersTest.kt
@@ -59,14 +59,14 @@
 300 app/src/main/java/app/miqat/ui/SettingsLocation.kt
 350 app/src/main/java/app/miqat/ui/QiblaScreen.kt
 312 app/src/main/java/app/miqat/ui/DayCard.kt
-314 app/src/main/java/app/miqat/ui/AppState.kt
+335 app/src/main/java/app/miqat/ui/AppState.kt
 315 app/src/main/java/app/miqat/ui/GapsScreen.kt
 33 app/src/main/java/app/miqat/core/ArabicFold.kt
-344 app/src/main/java/app/miqat/core/UserSettings.kt
+358 app/src/main/java/app/miqat/core/UserSettings.kt
 447 app/src/main/java/app/miqat/ui/HomeScreen.kt
 367 app/src/main/java/app/miqat/core/Proximity.kt
 38 app/src/test/java/app/miqat/core/OffsetLedgerTest.kt
-398 app/src/main/java/app/miqat/core/AlarmScheduler.kt
+421 app/src/main/java/app/miqat/core/AlarmScheduler.kt
 39 app/src/main/java/app/miqat/core/LocationRules.kt
 39 app/src/test/java/app/miqat/core/ArabicFoldTest.kt
 39 app/src/test/java/app/miqat/core/FastKindTest.kt
@@ -97,7 +97,7 @@
 63 app/src/test/java/app/miqat/core/GatesTest.kt
 66 app/src/main/java/app/miqat/core/CountdownController.kt
 66 app/src/main/java/app/miqat/core/SunTrack.kt
-674 app/src/main/java/app/miqat/ui/MiqatApp.kt
+389 app/src/main/java/app/miqat/ui/MiqatApp.kt
 705 app/src/main/java/app/miqat/core/MethodTable.kt
 72 app/src/test/java/app/miqat/core/CitationsTest.kt
 73 app/src/main/java/app/miqat/core/WorshipWindows.kt
@@ -118,3 +118,9 @@
 116 app/src/main/java/app/miqat/ui/AlertReadiness.kt
 62 app/src/main/java/app/miqat/core/AdhanNotification.kt
 91 app/src/main/java/app/miqat/core/AlarmReceivers.kt
+145 app/src/main/java/app/miqat/core/PrayerQuiet.kt
+149 app/src/main/java/app/miqat/core/PrayerQuietController.kt
+169 app/src/main/java/app/miqat/core/PrayerQuietScheduler.kt
+186 app/src/main/java/app/miqat/ui/SettingsPrayerQuiet.kt
+135 app/src/main/java/app/miqat/ui/WelcomeScreen.kt
+71 app/src/test/java/app/miqat/core/PrayerQuietRulesTest.kt

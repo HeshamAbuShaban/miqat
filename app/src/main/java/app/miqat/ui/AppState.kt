@@ -14,6 +14,9 @@ import app.miqat.core.Location
 import app.miqat.core.MethodTable
 import app.miqat.core.NotificationPrefs
 import app.miqat.core.NotificationPrefsStore
+import app.miqat.core.PrayerQuietPrefs
+import app.miqat.core.PrayerQuietScheduler
+import app.miqat.core.PrayerQuietStore
 import app.miqat.core.PrayerAdjusts
 import app.miqat.core.PrayerTimes
 import app.miqat.core.LocationFix
@@ -46,6 +49,10 @@ class AppState(
     var adjusts by mutableStateOf(PrayerAdjusts()); private set
     var display by mutableStateOf(DisplayPrefs()); private set
     var notifications by mutableStateOf(NotificationPrefs()); private set
+    /** «سكينة الصلاة» — the phone's own silence during prayer time. */
+    var prayerQuiet by mutableStateOf(PrayerQuietPrefs()); private set
+    /** True once the first-run introduction has been seen. */
+    var welcomeSeen by mutableStateOf(false); private set
 
     /** How much before Fajr the fast begins (the imsak lead) — a setting.
      *  It is OUR convention (a prudence margin), never a ruling — and it
@@ -73,6 +80,8 @@ class AppState(
         adjusts = UserSettings.adjusts(appContext)
         display = UserSettings.display(appContext)
         notifications = NotificationPrefsStore.load(appContext)
+        prayerQuiet = PrayerQuietStore.load(appContext)
+        welcomeSeen = UserSettings.welcomeSeen(appContext)
         gpsFix = UserSettings.gpsFix(appContext)
         _imsakLeadMinutes = UserSettings.imsakLeadMinutes(appContext)
         officialAdopted = UserSettings.officialAdopted(appContext)
@@ -117,6 +126,18 @@ class AppState(
         NotificationPrefsStore.save(appContext, n)
         AlarmScheduler.reschedule(appContext)
         notifyWidgets()
+    }
+
+    fun updatePrayerQuiet(p: PrayerQuietPrefs) {
+        prayerQuiet = p
+        PrayerQuietStore.save(appContext, p)
+        PrayerQuietScheduler.reschedule(appContext)
+    }
+
+    /** The first-run introduction is done — never show it by itself again. */
+    fun markWelcomeSeen() {
+        welcomeSeen = true
+        UserSettings.saveWelcomeSeen(appContext)
     }
 
     /** The home-screen widget is a view of THIS state — it must never lag. */

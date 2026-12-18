@@ -102,6 +102,8 @@ sealed interface Route {
     data object AdhanSettings : Route
     data object VerifySettings : Route
     data object IndicatorsSettings : Route
+    data object PrayerQuietSettings : Route
+    data object Welcome : Route
     data object Qibla : Route
     data object Distance : Route
     data object Acts : Route
@@ -287,6 +289,8 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                         SettingsRoute.Calendar -> Route.CalendarSettings
                         SettingsRoute.Appearance -> Route.AppearanceSettings
                         SettingsRoute.About -> Route.AboutSettings
+                        SettingsRoute.PrayerQuiet -> Route.PrayerQuietSettings
+                        SettingsRoute.Welcome -> Route.Welcome
                     }
                 })
                     Route.More -> MoreScreen(state, fmt, now, onOpen = { target ->
@@ -317,9 +321,23 @@ fun MiqatApp(state: AppState, fmt: Fmt) {
                 Route.AboutSettings -> MiqatScaffold("عن الميقات", onBack = { sub = Route.Settings }) {
                     AboutSection()
                 }
+                Route.PrayerQuietSettings -> MiqatScaffold("سكينة الصلاة", onBack = { sub = Route.Settings }) {
+                    PrayerQuietSection(state, fmt)
+                }
+                Route.Welcome -> WelcomeScreen(
+                    onStart = { sub = Route.Settings },
+                    showBack = true,
+                    onBack = { sub = Route.Settings },
+                )
             }
         }
     }
+    }
+
+    // First run: one short introduction, shown once, reachable again from
+    // the settings. It sits over the app so the bottom bar never peeks out.
+    if (!state.welcomeSeen) {
+        WelcomeScreen(onStart = { state.markWelcomeSeen() })
     }
 
     if (pickerOpen) {

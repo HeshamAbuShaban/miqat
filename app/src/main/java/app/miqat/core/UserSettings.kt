@@ -166,6 +166,7 @@ object UserSettings {
     private const val K_ACCENT = "accent"
     private const val K_IMSAK_LEAD = "imsak_lead_minutes"
     private const val K_OFFICIAL = "official_adopted"
+    private const val K_WELCOME_SEEN = "welcome_seen"
     private const val K_USE_GPS = "use_gps"
     private const val K_GPS_LAT = "gps_lat"
     private const val K_GPS_LON = "gps_lon"
@@ -216,6 +217,14 @@ object UserSettings {
 
     fun saveImsakLeadMinutes(context: Context, minutes: Int) {
         prefs(context).edit().putInt(K_IMSAK_LEAD, minutes).apply()
+    }
+
+    /** Has the first-run introduction been shown and dismissed? */
+    fun welcomeSeen(context: Context): Boolean =
+        prefs(context).getBoolean(K_WELCOME_SEEN, false)
+
+    fun saveWelcomeSeen(context: Context) {
+        prefs(context).edit().putBoolean(K_WELCOME_SEEN, true).apply()
     }
 
     /** Has the user adopted their city's official timetable? */

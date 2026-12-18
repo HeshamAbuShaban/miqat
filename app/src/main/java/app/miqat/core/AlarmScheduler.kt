@@ -34,6 +34,7 @@ object NotifyChannels {
     const val IQAMA = "miqat_iqama"
     const val REMINDER = "miqat_reminder"
     const val COUNTDOWN = "miqat_countdown"
+    const val QUIET = "miqat_quiet"
 
     // A channel's sound, vibration and lights are FIXED when it is created.
     // So the base ids are silent — no sound, no vibration, no lights, no
@@ -310,6 +311,9 @@ object AlarmScheduler {
             armed++
         }
         Log.i(TAG, "scheduled ${specs.size} alarms ($armed armed, exact=$canExact)")
+        // the prayer-time silence rides the same re-arm points (boot, time
+        // change, any settings change, and each alarm)
+        PrayerQuietScheduler.reschedule(app)
     }
 
     private const val REQUEST_BASE = 9100
