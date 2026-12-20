@@ -34,5 +34,5 @@
     <color name="miqat_widget_light_urgency_soon">#96500A</color>
     <color name="miqat_widget_light_urgency_imminent">#B3261E</color>
     <color name="miqat_widget_light_ground">#EFE9DF</color>
-                        <color name="ic_launcher_background">#F5F1E6</color>
+    <color name="ic_launcher_background">#F5F1E6</color>
 </resources>

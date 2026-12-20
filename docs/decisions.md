@@ -462,3 +462,20 @@ bottom sheet with six steppers. Both are now rebuilt as an APP:
   «سووا صفوفكم…», the card's follows the next prayer or the day's rotation.
 - Not tested on a device yet: tile, launcher shortcut, and notification
   rendering.
+
+## 2026-12-19 (2) — the mark is now the founder's reference image, traced
+
+- Hesham sent the reference image again and asked: use it as the logo in the
+  notifications, convert it to SVG, keep the app's colours in the launcher
+  icon, and NEVER change the shape.
+- The image file itself was not present on disk (the chat attachment is not a
+  workspace file), so the mark was traced by hand in the reference's own
+  256-unit frame in `tools/build_logo.py`: the geometric Kufi word «الميقات»
+  with DIAMOND dots, the pointed ta base, the two rings, and the crescent dome
+  above — no font substitution, no re-drawing in Reem Kufi.
+- Outputs from one geometry: `docs/design/logo.svg` (cream + ink), adaptive
+  foreground `#141412` on cream `#F5F1E6`, monochrome layer, legacy PNGs, and
+  the flat white 24dp mark for ALL notification kinds (`ic_notification*.xml`).
+  `tools/build_icon.py` (Reem Kufi + round dots) is deleted.
+- If the founder supplies the image as a file, the next step is an exact
+  auto-trace against its pixels; this pass matches the visible shape by eye.

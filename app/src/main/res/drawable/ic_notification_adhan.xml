@@ -1,17 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Direct adhan: the sun on the horizon of the arc.
-     Flat white, alpha only. -->
+<!-- The app mark in the shade: solid white, alpha only.
+     Regenerate with tools/build_logo.py — never hand-edit. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:pathData="M2.6,18.4 Q12,7.2 21.4,18.4"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="2.2"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M8.4,12.9a3.6,3.6 0 0 1 7.2,0z"
-        android:fillColor="#FFFFFF" />
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:translateX="0.1490" android:translateY="0.9391" android:scaleX="0.09295" android:scaleY="0.09295">
+        <path android:pathData="M219,84 H231 V144 H219 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M198,88 H210 V144 H198 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M101,132 H198 V144 H101 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M90,104 H102 V144 H90 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M148,125 C148,115.0588745036 156.0588745036,107 166,107 C175.9411254964,107 184,115.0588745036 184,125 C184,134.9411254964 175.9411254964,143 166,143 C156.0588745036,143 148,134.9411254964 148,125 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M103,125 C103,115.0588745036 111.0588745036,107 121,107 C130.9411254964,107 139,115.0588745036 139,125 C139,134.9411254964 130.9411254964,143 121,143 C111.0588745036,143 103,134.9411254964 103,125 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M22,132 H86 V144 H48 Q42,137 22,132 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M74,110 H86 V144 H74 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M48,100.0 L55.0,107 L48,114.0 L41.0,107 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M64,100.0 L71.0,107 L64,114.0 L57.0,107 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M113,94.0 L120.0,101 L113,108.0 L106.0,101 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M129,94.0 L136.0,101 L129,108.0 L122.0,101 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M143,146.0 L150.0,153 L143,160.0 L136.0,153 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M159,146.0 L166.0,153 L159,160.0 L152.0,153 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M72,127 C86,95 108,77 134,77 C165,77 185,94 195,116 C182,101 162,87 134,87 C110,87 88,101 73,126 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M161.2,124 C161.2,126.65096679904 163.34903320096,128.8 166,128.8 C168.65096679904,128.8 170.8,126.65096679904 170.8,124 C170.8,121.34903320096 168.65096679904,119.2 166,119.2 C163.34903320096,119.2 161.2,121.34903320096 161.2,124 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M116.2,124 C116.2,126.65096679904 118.34903320096,128.8 121,128.8 C123.65096679904,128.8 125.8,126.65096679904 125.8,124 C125.8,121.34903320096 123.65096679904,119.2 121,119.2 C118.34903320096,119.2 116.2,121.34903320096 116.2,124 Z" android:fillColor="#FFFFFF"/>
+    </group>
 </vector>

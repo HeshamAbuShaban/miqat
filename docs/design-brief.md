@@ -6,15 +6,18 @@
 
 ## 0. Brand mark — locked by the founder (2026-12-12)
 
-The mark is the founder's own reference: the word «الميقات» in a heavy Kufi,
-with one thick dome standing on the letters, black ink on cream paper.
+The mark is the founder's own reference image: the word «الميقات» in its
+geometric Kufi with DIAMOND dots and one crescent dome above it, black ink on
+cream paper. The shape is not redrawn in another font: it is traced in the
+reference's own 256-unit grid.
 
 - No gold, no navy, no gradient, no third arc. The earlier gold-on-navy
   direction and its four rendered variants are withdrawn, and
   `docs/design/miqat-design-session.html` is deleted.
-- `tools/build_icon.py` draws the mark from one geometry set: the adaptive
-  foreground (`#141412` on `#F5F1E6`), the monochrome layer for themed icons,
-  the 24dp status-bar mark (`drawable/ic_notification.xml`) and the legacy
+- `tools/build_logo.py` draws the mark from one geometry set: the SVG
+  (`docs/design/logo.svg`), the adaptive foreground (`#141412` on `#F5F1E6`),
+  the monochrome layer for themed icons, the 24dp status-bar mark
+  (`drawable/ic_notification*.xml`, all notification kinds) and the legacy
   API 24/25 PNGs. Nothing is hand-edited in `res/`.
 - Review image: `docs/design/icon-preview-1024.png`. The generator asserts
   that every inked point stays inside the adaptive mask circle (r=33).

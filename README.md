@@ -92,9 +92,11 @@ never needed for its core job.
 - **Sources**: every religious text carries a verified citation or is
   withheld. The app points readers to the lessons of الشيخ عبد العزيز بن باز
   والشيخ محمد بن صالح العثيمين, and to الدرر السنية والإسلام سؤال وجواب.
-- **Brand**: the founder's mark — the الميقات wordmark with a thick dome,
-  black ink on cream — on the launcher, and the same mark as the status-bar
-  notification icon.
+- **Brand**: the founder's reference mark — the الميقات wordmark with diamond
+  dots and the crescent dome, traced in its own grid — black ink `#141412` on
+  cream `#F5F1E6` on the launcher, and the same mark, flat white, as the
+  notification icon. The SVG lives at [docs/design/logo.svg](docs/design/logo.svg);
+  `tools/build_logo.py` regenerates the icon, the notification vectors and the SVG.
 
 The full ladder lives in [ROADMAP.md](ROADMAP.md); decisions in
 [docs/decisions.md](docs/decisions.md); the reverse-engineering teardown in
