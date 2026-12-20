@@ -5,7 +5,7 @@ plugins {
 }
 
 /** One version string for the app, the APK file name and the release notes. */
-val appVersionName = "0.3.4"
+val appVersionName = "0.3.5"
 
 android {
     namespace = "app.miqat"
@@ -15,7 +15,7 @@ android {
         applicationId = "app.miqat"
         minSdk = 24
         targetSdk = 35
-        versionCode = 304
+        versionCode = 305
         versionName = appVersionName
     }
 

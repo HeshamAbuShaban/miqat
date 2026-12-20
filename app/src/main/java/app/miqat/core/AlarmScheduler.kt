@@ -35,6 +35,7 @@ object NotifyChannels {
     const val REMINDER = "miqat_reminder"
     const val COUNTDOWN = "miqat_countdown"
     const val QUIET = "miqat_quiet"
+    const val SCHEDULE = "miqat_schedule"
 
     // A channel's sound, vibration and lights are FIXED when it is created.
     // So the base ids are silent — no sound, no vibration, no lights, no
@@ -53,6 +54,7 @@ object NotifyChannels {
         silent(nm, IQAMA, "الإقامة", NotificationManager.IMPORTANCE_DEFAULT, "النداء الثاني")
         silent(nm, REMINDER, "تذكير", NotificationManager.IMPORTANCE_DEFAULT, "بعد الموعد")
         silent(nm, COUNTDOWN, "العدّاد", NotificationManager.IMPORTANCE_LOW, "عدّاد دائم للمتبقي")
+        silent(nm, SCHEDULE, "مواقيت اليوم", NotificationManager.IMPORTANCE_DEFAULT, "بطاقة مواقيت الصلوات عند الطلب")
     }
 
     private fun silent(
@@ -114,6 +116,7 @@ object NotifyChannels {
         DIRECT -> "الأذان"
         IQAMA -> "الإقامة"
         REMINDER -> "تذكير"
+        SCHEDULE -> "مواقيت اليوم"
         else -> "العدّاد"
     }
 }

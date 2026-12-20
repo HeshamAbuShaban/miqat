@@ -100,6 +100,12 @@ fun NotificationsSection(state: AppState, fmt: Fmt) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Space.lg)) {
         SettingsScreenTitle("الإشعارات", "اختر ما يصل إليك ومتى — بلا مفاجآت")
         AlertReadiness(context) { ensurePermission { } }
+        NavRow(
+            "مواقيت اليوم في إشعار",
+            "بلا فتح التطبيق: زر الإعدادات السريعة «مواقيت الصلاة»، أو الضغط المطوّل على الأيقونة، أو هذا الصف",
+            onClick = { ensurePermission { app.miqat.core.TimesCard.publish(context) } },
+        )
+        Divider(Modifier.padding(horizontal = Space.lg))
         SectionLabel("أنواع التنبيه", Modifier.padding(horizontal = 0.dp))
         ToggleRow(
             "تمهيدية",
@@ -245,7 +251,7 @@ fun NotificationsSection(state: AppState, fmt: Fmt) {
         Divider(Modifier.padding(horizontal = Space.lg))
         ToggleRow(
             "العدّاد الدائم",
-            "إشعار مستمر بالمتبقي على شاشة القفل",
+            "إشعار مستمر بالمتبقي، وفيه زر «مواقيت اليوم»",
             n.alwaysOnCountdown,
         ) { v ->
             state.updateNotifications(n.copy(alwaysOnCountdown = v))

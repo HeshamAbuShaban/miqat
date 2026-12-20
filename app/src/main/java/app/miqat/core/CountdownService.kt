@@ -115,6 +115,11 @@ class CountdownService : android.app.Service() {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val showTimes = PendingIntent.getBroadcast(
+            this, 2,
+            Intent(this, TimesCardReceiver::class.java).setAction(TimesCard.ACTION_SHOW),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         return NotificationCompat.Builder(this, NotifyChannels.COUNTDOWN)
             .setSmallIcon(R.drawable.ic_notification_countdown)
             .setContentTitle(title)
@@ -126,6 +131,7 @@ class CountdownService : android.app.Service() {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(open)
+            .addAction(0, "مواقيت اليوم", showTimes)
             .build()
     }
 

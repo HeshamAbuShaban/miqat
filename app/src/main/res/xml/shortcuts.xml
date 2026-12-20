@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the launcher icon → «مواقيت اليوم» posts the all-times card
+     without opening the app. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="miqat_times"
+        android:enabled="true"
+        android:icon="@drawable/ic_notification"
+        android:shortcutShortLabel="@string/shortcut_times_short"
+        android:shortcutLongLabel="@string/shortcut_times_long">
+        <intent
+            android:action="app.miqat.action.SHOW_TIMES"
+            android:targetPackage="app.miqat"
+            android:targetClass="app.miqat.core.TimesCardReceiver" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+</shortcuts>

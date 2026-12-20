@@ -59,15 +59,13 @@ object NotificationPoster {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         builder.setContentIntent(contentIntent)
-        // a second door: ask the app for the schedule, not the alarm screen
-        val infoIntent = PendingIntent.getActivity(
+        // a second door: post the ALL-TIMES card without opening the app
+        val infoIntent = PendingIntent.getBroadcast(
             context, 50 + slot,
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            },
+            Intent(context, TimesCardReceiver::class.java).setAction(TimesCard.ACTION_SHOW),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        builder.addAction(0, "المواقيت", infoIntent)
+        builder.addAction(0, "مواقيت اليوم", infoIntent)
         // on API 26+ the channel owns the sound; this line covers API 24-25
         if (sound) builder.setDefaults(NotificationCompat.DEFAULT_SOUND)
         try {
@@ -101,14 +99,19 @@ object NotificationPoster {
             slot in 0..5 && prefs.adhanSound
         if (servicePlays) return
 
-        // the iqama belongs to the adhan notification too, not only to its own
-        val iqamaDelay =
-            if (kind == NotifyKind.DIRECT && !iqama && slot in 0..5) prefs.iqamaForIndex(slot)
-            else 0
-        val body = bodyFor(kind, label, motivational, prefs) +
-            (if (estimated) "\n" + ESTIMATED else "") +
-            (if (iqama) "\nإقامة الصلاة" else "") +
-            (if (iqamaDelay > 0) "\nالإقامة بعد ${iqamaDelay} دقيقة" else "")
+        // the adhan and the iqama carry the rich body: the iqama clock, the
+        // next prayer, and ONE benefit with its source (never a stack)
+        val rich = if (kind == NotifyKind.DIRECT && slot in 0..5) {
+            PrayerNotice.build(context, slot, label, iqama)
+        } else null
+        val body = if (rich != null) {
+            rich + (if (estimated) "\n" + ESTIMATED else "")
+        } else {
+            bodyFor(kind, label, motivational, prefs) +
+                (if (estimated) "\n" + ESTIMATED else "") +
+                (if (iqama) "\nإقامة الصلاة" else "")
+        }
+        val collapsed = if (rich != null) rich.lineSequence().first() else body
         val sound = !quiet && kind == NotifyKind.DIRECT && prefs.adhanSound
         val vibrate = !quiet && kind == NotifyKind.DIRECT && !iqama && prefs.vibrate
         val builder = NotificationCompat.Builder(
@@ -116,7 +119,7 @@ object NotificationPoster {
         )
             .setSmallIcon(iconFor(kind, iqama))
             .setContentTitle(titleFor(kind, label))
-            .setContentText(body)
+            .setContentText(collapsed)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(priorityFor(kind))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -142,15 +145,13 @@ object NotificationPoster {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         builder.setContentIntent(contentIntent)
-        // a second door: ask the app for the schedule, not the alarm screen
-        val infoIntent = PendingIntent.getActivity(
+        // a second door: post the ALL-TIMES card without opening the app
+        val infoIntent = PendingIntent.getBroadcast(
             context, 50 + slot,
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            },
+            Intent(context, TimesCardReceiver::class.java).setAction(TimesCard.ACTION_SHOW),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        builder.addAction(0, "المواقيت", infoIntent)
+        builder.addAction(0, "مواقيت اليوم", infoIntent)
 
         // On API 26+ the channel owns sound and vibration (see NotifyChannels).
         // These compat calls cover API 24-25 only, and never fire without the

@@ -439,3 +439,26 @@ bottom sheet with six steppers. Both are now rebuilt as an APP:
   (folder stays `Miqat` = donor working name; brand ≠ folder, precedent
   BigProjectBank/NexaBank). Options evaluated: ميقات الصلاة / مواقيت / موقوتاً /
   المُعلِم / حافظوا — superseded by the lock above.
+
+## 2026-12-19 — «مواقيت اليوم» in a notification, and richer adhan/iqama notices
+
+- Hesham asked for a way to see ALL prayer times in a notification without
+  opening the app, and for the adhan and iqama notifications to carry fitting
+  benefits — many kinds across moments, never stacked in one notice.
+- **One card, three doors**: the Quick Settings tile «مواقيت الصلاة»
+  (`TimesTileService`), the launcher long-press shortcut (`res/xml/shortcuts.xml`)
+  and the «مواقيت اليوم» action on the other notifications all reach
+  `TimesCardReceiver` → `TimesCard.publish`. The card lists the five prayers
+  in order (sunrise is not a prayer), marks the next one, adds its iqama when
+  set, and ends with ONE benefit. It is silent and swipeable (channel
+  `miqat_schedule`).
+- **The old «المواقيت» action opened the app** — replaced by the broadcast, so
+  the button does what it says.
+- **Adhan and iqama bodies** (`PrayerNotice`, shared by the service-owned
+  notification and the silent one): iqama clock + how long, the next prayer,
+  then one benefit. Benefits live in `NotificationBenefits` with verified
+  references (Muslim 725/384/656, Bukhari 574/614/627/723, Tirmidhi 212/427,
+  Quran 4:103 and 2:238); the adhan's is chosen per prayer, the iqama's is
+  «سووا صفوفكم…», the card's follows the next prayer or the day's rotation.
+- Not tested on a device yet: tile, launcher shortcut, and notification
+  rendering.

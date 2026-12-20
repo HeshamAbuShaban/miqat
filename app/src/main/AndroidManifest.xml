@@ -41,6 +41,9 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- The lock-screen alarm: wakes the screen like an alarm clock. -->
@@ -64,6 +67,29 @@
             android:name=".core.CountdownService"
             android:exported="false"
             android:foregroundServiceType="specialUse" />
+
+        <!-- The Quick Settings tile «مواقيت الصلاة»: one tap posts the
+             all-times card without opening the app. -->
+        <service
+            android:name=".core.TimesTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="@string/tile_times_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- The door behind the tile, the launcher shortcut and the
+             notifications' «مواقيت اليوم» buttons. -->
+        <receiver
+            android:name=".core.TimesCardReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.miqat.action.SHOW_TIMES" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".core.AlarmReceiver"

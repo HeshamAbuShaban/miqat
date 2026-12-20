@@ -18,4 +18,9 @@
     <string name="widget_compact_description">الصلاة التالية والمدة المتبقية، في مساحة صغيرة.</string>
     <string name="widget_sample_iqama">منذ الإقامة ١٢ د</string>
     <string name="widget_sample_meta">⁦٣:١٨⁩ م</string>
+    <!-- The Quick Settings tile and the launcher shortcut: both post the
+         all-times notification without opening the app. -->
+    <string name="tile_times_label">مواقيت الصلاة</string>
+    <string name="shortcut_times_short">مواقيت اليوم</string>
+    <string name="shortcut_times_long">مواقيت اليوم في إشعار</string>
 </resources>

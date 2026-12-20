@@ -33,6 +33,7 @@ never needed for its core job.
 | **Ministry-grade accuracy** | the time engine is a faithful, fully-decoded rebuild of a proven production prayer app's engine, then verified against its own official-timetable corpus — **87.8% @ ±1 min across 21 calculation methods** (100% on some), with the donor's seasonal-correction layer decoded and re-implemented ([engine-parity.md](docs/engine-parity.md)) |
 | **Own time-zone database** | historical tz table shipped in-app — correct times on old devices, no ICU surprises |
 | **Beyond prayer times** | Islamic-day engine: Eid, Arafah, Ashura, white days, Ramadan boundaries, night thirds (أثلاث الليل), voluntary-fasting reminders — all computed offline |
+| **Times without opening the app** | «مواقيت اليوم»: one quiet notification with the five prayers, the next one marked, its iqama if set, and one sourced benefit. One tap on the Quick Settings tile «مواقيت الصلاة» or a long-press shortcut posts it; the adhan and iqama notifications carry the same care — iqama clock, next prayer, one fitting benefit with its source |
 | **Quiet in prayer** | «سكينة الصلاة»: the phone silences itself (system Do Not Disturb) from the adhan for a chosen time, then restores the previous mode; optional night quiet from Isha to Fajr for sleep. The alarm clock and the app's own adhan stay audible ([prayer-quiet.md](docs/prayer-quiet.md)) |
 | **Modern, kind UI** | Jetpack Compose, RTL-first (Arabic typography first-class). One neumorphic material (v4): charcoal or cream paper, no card fills, depth from a soft rim only, and the light source rotates with the sun's phase. Full accessibility — where the donor app stopped short |
 | **Widgets that tell the truth** | a full 4×2 widget and a compact 2×1 widget, both following the app theme, drawing the real prayer arc at the real times; minute-only by design (RemoteViews cannot keep seconds true) |
@@ -80,6 +81,11 @@ never needed for its core job.
 - **First run**: one welcome screen explains the offline-computed times, the
   silent defaults, «سكينة الصلاة» and its permission, the rest of the app, and
   the missing internet permission. It shows once and reopens from Settings.
+- **Notifications that answer on the spot**: the adhan and iqama
+  notifications show the iqama clock, the next prayer and one short benefit
+  with its verified source. «مواقيت اليوم» posts all five prayer times as one
+  quiet notification — from the Quick Settings tile, the launcher shortcut,
+  or the action buttons — and never needs the app open.
 - **Release**: every push to `main` tags `v<versionName>` and publishes one
   GitHub release with `Miqat-<version>-debug.apk` and that version's
   CHANGELOG section as its notes.
@@ -111,7 +117,7 @@ $HOME/gradle-8.10.2/bin/gradle :app:assembleDebug :app:testDebugUnitTest
 
 ### Verification gates
 
-Every UI change must leave these green (151 unit tests at last run):
+Every UI change must leave these green (158 unit tests at last run):
 
 ```bash
 python3 -I tools/verify_engine.py        # donor-engine parity, 87.78% @ ±1m
